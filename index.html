@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高中單字閱讀測驗（範例）</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 64px;background:#f6f4ef;color:#26241f;
+font-family:-apple-system,'PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.7}
+main{max-width:860px;margin:0 auto} h1{font-size:25px;margin:0 0 6px} .sub{color:#6b665a}
+.card{background:#fff;border:1px solid #e3ddcf;border-radius:16px;padding:20px;margin:18px 0}
+.meta{color:#2f6f8f;font-weight:700;font-size:14px} h2{margin:4px 0 10px} h3{margin:20px 0 6px}
+.text{font-size:18px;line-height:1.9}
+.switch{display:flex;align-items:center;gap:10px;background:#fbf7ec;border:1px solid #eadfc2;
+border-radius:12px;padding:10px 14px;cursor:pointer;font-size:15px}
+.switch input{display:none}
+.track{width:48px;height:28px;border-radius:999px;background:#c9c2b2;position:relative;flex:none;transition:.2s}
+.track:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.switch:has(input:checked) .track{background:#2f6f8f}
+.switch:has(input:checked) .track:after{left:23px}
+.w input{display:none} .w .def{display:none}
+.passage:has(.tgl:checked) .w{cursor:pointer}
+.passage:has(.tgl:checked) .w .word{border-bottom:2px dotted #2f6f8f;color:#1d4e63;font-weight:600}
+.passage:has(.tgl:checked) .w:has(.wc:checked) .def{display:inline-block;background:#eef4f7;
+border:1px solid #b9d2de;border-radius:8px;padding:1px 9px;margin:0 4px;font-size:15px;color:#1d4e63}
+.q{margin:14px 0} .opt{display:flex;gap:10px;align-items:flex-start;background:#fbfaf7;
+border:1.5px solid #d8d2c4;border-radius:10px;padding:10px 14px;margin:8px 0;cursor:pointer}
+.opt input{margin-top:5px;width:18px;height:18px;flex:none} .ot{flex:1}
+.mark{display:none;font-weight:700;flex:none}
+.opt.right:has(input:checked){border-color:#2e7d32;background:#e8f5e9}
+.opt.wrong:has(input:checked){border-color:#c62828;background:#fdecea}
+.opt.right:has(input:checked) .mark{display:inline;color:#2e7d32}
+.opt.wrong:has(input:checked) .mark{display:inline;color:#c62828}
+details{margin:8px 0} summary{cursor:pointer;color:#2f6f8f;font-weight:700}
+.box{background:#fbf7ec;border:1px solid #eadfc2;border-radius:10px;padding:10px 14px;margin:8px 0}
+.donebadge{display:none;background:#2e7d32;color:#fff;border-radius:999px;padding:1px 10px;font-size:13px}
+.passage:has(.donechk:checked){border-color:#2e7d32;box-shadow:0 0 0 2px #c8e6c9}
+.passage:has(.donechk:checked) .donebadge{display:inline-block}
+.donemark{display:inline-flex;gap:8px;align-items:center;cursor:pointer;background:#eef5ee;
+border:1px solid #bcd8bc;border-radius:10px;padding:7px 12px;margin:0 0 12px;font-size:15px}
+.donemark input{width:20px;height:20px}
+.addbtn{border:1px solid #2f6f8f;background:#fff;color:#1d4e63;border-radius:999px;
+padding:1px 10px;font-size:14px;cursor:pointer}
+.review input[type=text]{font-size:16px;padding:9px 12px;border:1.5px solid #d8d2c4;border-radius:10px;margin:4px 6px 4px 0}
+.review button.act{background:#2f6f8f;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:15px;cursor:pointer}
+.review li{margin:6px 0} .review .del{margin-left:10px;border:1px solid #c9c2b2;background:#fff;border-radius:8px;cursor:pointer}
+.note{color:#6b665a;font-size:14px}
+main{counter-reset:donecount} .passage:has(.donechk:checked){counter-increment:donecount}
+.progress{text-align:center;font-weight:700}
+.progress .n:after{content:counter(donecount)}
+.toolbar{position:sticky;top:0;z-index:10;background:#fff;border:1px solid #e3ddcf;border-radius:16px;
+padding:14px 16px;margin:18px 0;box-shadow:0 4px 18px rgba(60,50,20,.08)}
+.toolbar .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0}
+.toolbar select{font-size:16px;padding:9px 12px;border:1.5px solid #d8d2c4;border-radius:10px;background:#fff}
+.toolbar input[type=text]{font-size:16px;padding:9px 12px;border:1.5px solid #d8d2c4;border-radius:10px;flex:1;min-width:140px}
+.toolbar button.act,.review button.act{background:#2f6f8f;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:15px;cursor:pointer}
+.toolbar button.act:disabled{background:#b9b2a0;cursor:not-allowed}
+.toolbar .lbl{font-weight:700}
+#reviewPanel{display:none} #reviewPanel.open{display:block}
+.wordgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin:14px 0}
+.wordcard{background:#fbf7ec;border:1px solid #eadfc2;border-radius:14px;padding:16px 18px}
+.wordcard .en{display:block;font-size:20px;font-weight:700;color:#1d4e63;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.wordcard .zh{color:#4c473c;margin-top:6px;font-size:16px}
+.wordcard .hint{color:#8a8271;font-size:13px;margin-top:10px}
+.loginwrap{position:fixed;inset:0;background:rgba(38,36,31,.55);display:none;
+align-items:center;justify-content:center;z-index:50;padding:20px}
+.loginwrap.show{display:flex}
+.logincard{background:#fff;border-radius:18px;padding:26px;width:100%;max-width:380px}
+.logincard h2{margin:0 0 6px} .logincard input{width:100%;font-size:16px;padding:11px 13px;
+border:1.5px solid #d8d2c4;border-radius:10px;margin:7px 0}
+.logincard button{width:100%;background:#2f6f8f;color:#fff;border:0;border-radius:10px;
+padding:12px;font-size:16px;cursor:pointer;margin-top:8px}
+.logincard button:disabled{background:#b9b2a0;cursor:not-allowed}
+.loginerr{color:#c62828;min-height:24px;font-size:15px}
+@media (prefers-color-scheme:dark){
+body{background:#1c1b18;color:#f0ede4} .sub{color:#b3ac9c}
+.card{background:#2a2925;border-color:#4a473f} .switch,.box{background:#33322d;border-color:#4a473f}
+.opt{background:#33322d;border-color:#4a473f}
+.passage:has(.tgl:checked) .w .word{color:#9fd0e8}
+.passage:has(.tgl:checked) .w:has(.wc:checked) .def{background:#24404e;color:#d8eef7;border-color:#3a6376} .toolbar{background:#2a2925;border-color:#4a473f}
+.toolbar select,.toolbar input[type=text]{background:#33322d;color:#f0ede4;border-color:#4a473f}
+.wordcard{background:#33322d;border-color:#4a473f} .wordcard .en{color:#9fd0e8}
+.wordcard .zh{color:#d8d2c4}}
+</style></head><body><main>
+<h1>高中單字閱讀測驗（範例）</h1>
+<p class="sub">每篇短文 2–3 題，附基本解答。每篇有單字解釋開關：打開後點文章中的單字，顯示基本解釋；關閉則恢復一般閱讀。</p>
+<div class='loginwrap' id='loginWrap'><div class='logincard'>
+<h2>高中單字閱讀測驗</h2><p class='note'>請登入後開始複習，記錄會存在這台裝置。</p>
+<input type='text' id='loginUser' placeholder='帳號' autocomplete='username'>
+<input type='password' id='loginPass' placeholder='密碼' autocomplete='current-password'>
+<div class='loginerr' id='loginErr'></div>
+<button type='button' id='btnLogin' disabled>登入</button>
+</div></div>
+<section class='toolbar'><div class='row'>
+<span class='lbl'>工具列</span>
+<label>顯示閱讀測驗
+<select id='filterSel'><option value='all'>全部</option>
+<option value='todo'>未完成</option><option value='done'>已完成</option></select></label>
+<button type='button' class='act' id='btnReview'>複習單字</button>
+<span class='note' id='whoami'></span>
+<button type='button' class='act' id='btnLogout'>登出</button>
+</div><div class='row'>
+<input type='text' id='inEn' placeholder='自行新增：英文單字' autocomplete='off'>
+<input type='text' id='inZh' placeholder='中文意思' autocomplete='off'>
+<button type='button' class='act' id='btnAdd' disabled>新增</button>
+</div><p class='note'>英文與中文意思都要輸入，才能新增。已完成記號與複習單字存在這台裝置的瀏覽器，下次開啟自動還原；在「檔案」App 預覽開啟時閱讀作答正常，但記錄不會保存，建議用 Safari 開啟。</p>
+</section>
+<section class='card review' id='reviewPanel'><h2>我的複習單字</h2>
+<p class='note'>單字並排顯示，點英文單字即可刪除該字。</p>
+<div class='wordgrid' id='reviewList'></div>
+<p class='note' id='reviewEmpty'>尚未加入任何單字。打開任一篇的單字解釋開關，點單字後按「＋加入複習」，或用上方工具列自行新增。</p>
+<button type='button' class='act' id='btnCopy'>複製複習清單</button>
+</section>
+<article class='card passage'>
+<div class='meta'>第 1–2 級 <span class='donebadge'>✓ 已完成</span></div>
+<h2>A Morning at the Market</h2>
+<label class='donemark'><input type='checkbox' class='donechk' data-id='p0'>
+<span>標記這篇已完成</span></label>
+<label class='switch'><input type='checkbox' class='tgl'><span class='track'></span>
+<span>單字解釋開關（打開後，點文章中底線單字看基本解釋）</span></label>
+<p class='text'>Every Saturday, Mia visits the <label class='w' data-word='market' data-def='n. 市場'><input type='checkbox' class='wc'><span class='word'>market</span><span class='def'>market：n. 市場 <button type='button' class='addbtn'>＋加入複習</button></span></label> near her home with her grandmother. They <label class='w' data-word='arrive' data-def='v. 到達'><input type='checkbox' class='wc'><span class='word'>arrive</span><span class='def'>arrive：v. 到達 <button type='button' class='addbtn'>＋加入複習</button></span></label> early because the <label class='w' data-word='fresh' data-def='adj. 新鮮的'><input type='checkbox' class='wc'><span class='word'>fresh</span><span class='def'>fresh：adj. 新鮮的 <button type='button' class='addbtn'>＋加入複習</button></span></label> vegetables sell out quickly. Mia helps <label class='w' data-word='carry' data-def='v. 攜帶；搬運'><input type='checkbox' class='wc'><span class='word'>carry</span><span class='def'>carry：v. 攜帶；搬運 <button type='button' class='addbtn'>＋加入複習</button></span></label> a basket while her grandmother <label class='w' data-word='chooses' data-def='v. 挑選'><input type='checkbox' class='wc'><span class='word'>chooses</span><span class='def'>chooses：v. 挑選 <button type='button' class='addbtn'>＋加入複習</button></span></label> tomatoes and <label class='w' data-word='compares' data-def='v. 比較'><input type='checkbox' class='wc'><span class='word'>compares</span><span class='def'>compares：v. 比較 <button type='button' class='addbtn'>＋加入複習</button></span></label> prices at different <label class='w' data-word='stands' data-def='n. 攤位'><input type='checkbox' class='wc'><span class='word'>stands</span><span class='def'>stands：n. 攤位 <button type='button' class='addbtn'>＋加入複習</button></span></label>. One seller gives Mia a <label class='w' data-word='free' data-def='adj. 免費的'><input type='checkbox' class='wc'><span class='word'>free</span><span class='def'>free：adj. 免費的 <button type='button' class='addbtn'>＋加入複習</button></span></label> orange and tells her to eat more <label class='w' data-word='fruit' data-def='n. 水果'><input type='checkbox' class='wc'><span class='word'>fruit</span><span class='def'>fruit：n. 水果 <button type='button' class='addbtn'>＋加入複習</button></span></label> to stay <label class='w' data-word='healthy' data-def='adj. 健康的'><input type='checkbox' class='wc'><span class='word'>healthy</span><span class='def'>healthy：adj. 健康的 <button type='button' class='addbtn'>＋加入複習</button></span></label>. On the way home, Mia feels <label class='w' data-word='proud' data-def='adj. 自豪的'><input type='checkbox' class='wc'><span class='word'>proud</span><span class='def'>proud：adj. 自豪的 <button type='button' class='addbtn'>＋加入複習</button></span></label> because she can now <label class='w' data-word='count' data-def='v. 計算；數'><input type='checkbox' class='wc'><span class='word'>count</span><span class='def'>count：v. 計算；數 <button type='button' class='addbtn'>＋加入複習</button></span></label> the money and <label class='w' data-word='remember' data-def='v. 記得'><input type='checkbox' class='wc'><span class='word'>remember</span><span class='def'>remember：v. 記得 <button type='button' class='addbtn'>＋加入複習</button></span></label> what they need to buy.</p>
+<h3>閱讀問題（3 題）</h3><div class='q'><p><b>1. Why do Mia and her grandmother arrive early?</b></p><label class='opt wrong'><input type='radio' name='p0q1'><span class='ot'>A. To avoid the rain</span><span class='mark'>✗ 不正確</span></label><label class='opt right'><input type='radio' name='p0q1'><span class='ot'>B. Because fresh vegetables sell out quickly</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p0q1'><span class='ot'>C. To meet a friend</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p0q1'><span class='ot'>D. Because the market closes at noon</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 B。文中說 arrive early because the fresh vegetables sell out quickly，新鮮蔬菜很快賣完。</div></details></div><div class='q'><p><b>2. What does the seller give Mia?</b></p><label class='opt wrong'><input type='radio' name='p0q2'><span class='ot'>A. A basket</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p0q2'><span class='ot'>B. Some tomatoes</span><span class='mark'>✗ 不正確</span></label><label class='opt right'><input type='radio' name='p0q2'><span class='ot'>C. A free orange</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p0q2'><span class='ot'>D. Money</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 C。seller gives Mia a free orange，給她一顆免費的橘子。</div></details></div><div class='q'><p><b>3. How does Mia feel on the way home?</b></p><label class='opt wrong'><input type='radio' name='p0q3'><span class='ot'>A. Tired</span><span class='mark'>✗ 不正確</span></label><label class='opt right'><input type='radio' name='p0q3'><span class='ot'>B. Proud</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p0q3'><span class='ot'>C. Hungry</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p0q3'><span class='ot'>D. Worried</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 B。she feels proud，因為她能算錢並記得要買的東西。</div></details></div></article><article class='card passage'>
+<div class='meta'>第 3–4 級 <span class='donebadge'>✓ 已完成</span></div>
+<h2>Saving Water at School</h2>
+<label class='donemark'><input type='checkbox' class='donechk' data-id='p1'>
+<span>標記這篇已完成</span></label>
+<label class='switch'><input type='checkbox' class='tgl'><span class='track'></span>
+<span>單字解釋開關（打開後，點文章中底線單字看基本解釋）</span></label>
+<p class='text'>Last year, students at Green High School <label class='w' data-word='noticed' data-def='v. 注意到'><input type='checkbox' class='wc'><span class='word'>noticed</span><span class='def'>noticed：v. 注意到 <button type='button' class='addbtn'>＋加入複習</button></span></label> that a lot of water was being <label class='w' data-word='wasted' data-def='v. 浪費'><input type='checkbox' class='wc'><span class='word'>wasted</span><span class='def'>wasted：v. 浪費 <button type='button' class='addbtn'>＋加入複習</button></span></label> in the restrooms. They formed a team to <label class='w' data-word='investigate' data-def='v. 調查'><input type='checkbox' class='wc'><span class='word'>investigate</span><span class='def'>investigate：v. 調查 <button type='button' class='addbtn'>＋加入複習</button></span></label> the problem and found several <label class='w' data-word='leaking' data-def='adj. 漏水的'><input type='checkbox' class='wc'><span class='word'>leaking</span><span class='def'>leaking：adj. 漏水的 <button type='button' class='addbtn'>＋加入複習</button></span></label> pipes. Instead of only <label class='w' data-word='complaining' data-def='v. 抱怨'><input type='checkbox' class='wc'><span class='word'>complaining</span><span class='def'>complaining：v. 抱怨 <button type='button' class='addbtn'>＋加入複習</button></span></label>, the team wrote a <label class='w' data-word='proposal' data-def='n. 提案'><input type='checkbox' class='wc'><span class='word'>proposal</span><span class='def'>proposal：n. 提案 <button type='button' class='addbtn'>＋加入複習</button></span></label> and asked the school to <label class='w' data-word='repair' data-def='v. 修理'><input type='checkbox' class='wc'><span class='word'>repair</span><span class='def'>repair：v. 修理 <button type='button' class='addbtn'>＋加入複習</button></span></label> the pipes and <label class='w' data-word='install' data-def='v. 安裝'><input type='checkbox' class='wc'><span class='word'>install</span><span class='def'>install：v. 安裝 <button type='button' class='addbtn'>＋加入複習</button></span></label> water-saving <label class='w' data-word='devices' data-def='n. 裝置；設備'><input type='checkbox' class='wc'><span class='word'>devices</span><span class='def'>devices：n. 裝置；設備 <button type='button' class='addbtn'>＋加入複習</button></span></label>. They also made posters to <label class='w' data-word='remind' data-def='v. 提醒'><input type='checkbox' class='wc'><span class='word'>remind</span><span class='def'>remind：v. 提醒 <button type='button' class='addbtn'>＋加入複習</button></span></label> everyone to turn off the tap. Within three months, the school's water use <label class='w' data-word='decreased' data-def='v. 減少'><input type='checkbox' class='wc'><span class='word'>decreased</span><span class='def'>decreased：v. 減少 <button type='button' class='addbtn'>＋加入複習</button></span></label> by twenty percent, and the project <label class='w' data-word='inspired' data-def='v. 激勵；啟發'><input type='checkbox' class='wc'><span class='word'>inspired</span><span class='def'>inspired：v. 激勵；啟發 <button type='button' class='addbtn'>＋加入複習</button></span></label> other schools to take <label class='w' data-word='action' data-def='n. 行動'><input type='checkbox' class='wc'><span class='word'>action</span><span class='def'>action：n. 行動 <button type='button' class='addbtn'>＋加入複習</button></span></label>.</p>
+<h3>閱讀問題（3 題）</h3><div class='q'><p><b>1. What problem did the students find?</b></p><label class='opt wrong'><input type='radio' name='p1q1'><span class='ot'>A. The restrooms were too small</span><span class='mark'>✗ 不正確</span></label><label class='opt right'><input type='radio' name='p1q1'><span class='ot'>B. Water was wasted because of leaking pipes</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p1q1'><span class='ot'>C. There were no posters at school</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p1q1'><span class='ot'>D. The taps were too new</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 B。調查後發現 several leaking pipes，水管漏水造成浪費。</div></details></div><div class='q'><p><b>2. What did the team ask the school to do?</b></p><label class='opt wrong'><input type='radio' name='p1q2'><span class='ot'>A. Close the restrooms</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p1q2'><span class='ot'>B. Buy more water</span><span class='mark'>✗ 不正確</span></label><label class='opt right'><input type='radio' name='p1q2'><span class='ot'>C. Repair the pipes and install water-saving devices</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p1q2'><span class='ot'>D. Move to another building</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 C。提案要求 repair the pipes and install water-saving devices。</div></details></div><div class='q'><p><b>3. What was the result after three months?</b></p><label class='opt right'><input type='radio' name='p1q3'><span class='ot'>A. Water use decreased by twenty percent</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p1q3'><span class='ot'>B. The team stopped working</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p1q3'><span class='ot'>C. Other schools closed</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p1q3'><span class='ot'>D. The posters disappeared</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 A。water use decreased by twenty percent，用水量減少兩成。</div></details></div></article><article class='card passage'>
+<div class='meta'>第 5–6 級 <span class='donebadge'>✓ 已完成</span></div>
+<h2>The Library That Never Sleeps</h2>
+<label class='donemark'><input type='checkbox' class='donechk' data-id='p2'>
+<span>標記這篇已完成</span></label>
+<label class='switch'><input type='checkbox' class='tgl'><span class='track'></span>
+<span>單字解釋開關（打開後，點文章中底線單字看基本解釋）</span></label>
+<p class='text'>In a small coastal town, the public library has <label class='w' data-word='adopted' data-def='v. 採用；收養'><input type='checkbox' class='wc'><span class='word'>adopted</span><span class='def'>adopted：v. 採用；收養 <button type='button' class='addbtn'>＋加入複習</button></span></label> an <label class='w' data-word='unusual' data-def='adj. 不尋常的'><input type='checkbox' class='wc'><span class='word'>unusual</span><span class='def'>unusual：adj. 不尋常的 <button type='button' class='addbtn'>＋加入複習</button></span></label> policy: it remains open all night. The <label class='w' data-word='decision' data-def='n. 決定'><input type='checkbox' class='wc'><span class='word'>decision</span><span class='def'>decision：n. 決定 <button type='button' class='addbtn'>＋加入複習</button></span></label> was made after a survey <label class='w' data-word='revealed' data-def='v. 揭露；顯示'><input type='checkbox' class='wc'><span class='word'>revealed</span><span class='def'>revealed：v. 揭露；顯示 <button type='button' class='addbtn'>＋加入複習</button></span></label> that many <label class='w' data-word='residents' data-def='n. 居民'><input type='checkbox' class='wc'><span class='word'>residents</span><span class='def'>residents：n. 居民 <button type='button' class='addbtn'>＋加入複習</button></span></label> worked late shifts and had no quiet place to study. To keep costs <label class='w' data-word='manageable' data-def='adj. 可負擔的；可管理的'><input type='checkbox' class='wc'><span class='word'>manageable</span><span class='def'>manageable：adj. 可負擔的；可管理的 <button type='button' class='addbtn'>＋加入複習</button></span></label>, the library relies on <label class='w' data-word='volunteers' data-def='n. 志工'><input type='checkbox' class='wc'><span class='word'>volunteers</span><span class='def'>volunteers：n. 志工 <button type='button' class='addbtn'>＋加入複習</button></span></label> and an <label class='w' data-word='automatic' data-def='adj. 自動的'><input type='checkbox' class='wc'><span class='word'>automatic</span><span class='def'>automatic：adj. 自動的 <button type='button' class='addbtn'>＋加入複習</button></span></label> borrowing system. Some people first <label class='w' data-word='doubted' data-def='v. 懷疑'><input type='checkbox' class='wc'><span class='word'>doubted</span><span class='def'>doubted：v. 懷疑 <button type='button' class='addbtn'>＋加入複習</button></span></label> whether anyone would come, but the reading room is now often full at midnight. The mayor says the library has become a <label class='w' data-word='symbol' data-def='n. 象徵'><input type='checkbox' class='wc'><span class='word'>symbol</span><span class='def'>symbol：n. 象徵 <button type='button' class='addbtn'>＋加入複習</button></span></label> of equal <label class='w' data-word='access' data-def='n. 取得的機會；管道'><input type='checkbox' class='wc'><span class='word'>access</span><span class='def'>access：n. 取得的機會；管道 <button type='button' class='addbtn'>＋加入複習</button></span></label> to knowledge.</p>
+<h3>閱讀問題（3 題）</h3><div class='q'><p><b>1. Why did the library decide to stay open all night?</b></p><label class='opt right'><input type='radio' name='p2q1'><span class='ot'>A. Many residents worked late and needed a quiet place to study</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p2q1'><span class='ot'>B. The mayor lived in the library</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p2q1'><span class='ot'>C. Books were too expensive to buy</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p2q1'><span class='ot'>D. Volunteers asked for night work</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 A。調查顯示許多居民上晚班、沒有安靜讀書的地方。</div></details></div><div class='q'><p><b>2. How does the library keep costs manageable?</b></p><label class='opt wrong'><input type='radio' name='p2q2'><span class='ot'>A. By selling books</span><span class='mark'>✗ 不正確</span></label><label class='opt right'><input type='radio' name='p2q2'><span class='ot'>B. By using volunteers and an automatic borrowing system</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p2q2'><span class='ot'>C. By closing the reading room</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p2q2'><span class='ot'>D. By charging high fees</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 B。靠志工與自動借書系統控制成本。</div></details></div><div class='q'><p><b>3. What does the mayor say about the library?</b></p><label class='opt wrong'><input type='radio' name='p2q3'><span class='ot'>A. It should close earlier</span><span class='mark'>✗ 不正確</span></label><label class='opt right'><input type='radio' name='p2q3'><span class='ot'>B. It is a symbol of equal access to knowledge</span><span class='mark'>✓ 正確</span></label><label class='opt wrong'><input type='radio' name='p2q3'><span class='ot'>C. It is too crowded to use</span><span class='mark'>✗ 不正確</span></label><label class='opt wrong'><input type='radio' name='p2q3'><span class='ot'>D. It needs a new building</span><span class='mark'>✗ 不正確</span></label><details><summary>基本解答</summary><div class='box'>答案 B。市長說圖書館成為平等取得知識的象徵。</div></details></div></article>
+<p class='card progress'>已完成 <span class='n'></span> / 3 篇</p>
+</main>
+<script src="accounts.js"></script>
+<script>
+(function(){
+/* 帳號直接寫在語法裡，新增或改密碼改這裡再重新部署。範例帳號請換成正式名單。 */
+/* 帳號名單在 accounts.js */
+var currentUser=null;
+try{currentUser=sessionStorage.getItem('vocabUser');}catch(e){}
+var loginWrap=document.getElementById('loginWrap');
+var loginUser=document.getElementById('loginUser'),loginPass=document.getElementById('loginPass');
+var btnLogin=document.getElementById('btnLogin'),loginErr=document.getElementById('loginErr');
+function loginValidate(){btnLogin.disabled=!(loginUser.value.trim()&&loginPass.value);}
+loginUser.addEventListener('input',loginValidate);
+loginPass.addEventListener('input',loginValidate);
+if(!currentUser)loginWrap.classList.add('show');
+btnLogin.onclick=function(){
+ var u=loginUser.value.trim(),pw=loginPass.value;
+ var found=ACCOUNTS.filter(function(a){return a.user===u&&a.pass===pw;})[0];
+ if(!found){loginErr.textContent='帳號或密碼不正確。';return;}
+ try{sessionStorage.setItem('vocabUser',found.user);}catch(e){}
+ currentUser=found.user;loginWrap.classList.remove('show');
+ if(!window.hatchWidget)location.reload(); else initRecords();
+};
+document.getElementById('btnLogout').onclick=function(){
+ try{sessionStorage.removeItem('vocabUser');}catch(e){}
+ currentUser=null;
+ if(!window.hatchWidget)location.reload(); else loginWrap.classList.add('show');
+};
+var acct=ACCOUNTS.filter(function(a){return a.user===currentUser;})[0];
+document.getElementById('whoami').textContent=acct?('登入：'+acct.name):'';
+var store={get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function initRecords(){}
+var KEYU=currentUser||'guest';
+var done=store.get('vocabDone_'+KEYU,{});
+document.querySelectorAll('.donechk').forEach(function(c){
+ c.checked=!!done[c.dataset.id];
+ c.addEventListener('change',function(){done[c.dataset.id]=c.checked;store.set('vocabDone_'+KEYU,done);});
+});
+var review=store.get('vocabReview_'+KEYU,[]);
+var list=document.getElementById('reviewList'),empty=document.getElementById('reviewEmpty');
+function render(){
+ list.innerHTML='';empty.style.display=review.length?'none':'block';
+ review.forEach(function(it,i){
+  var card=document.createElement('div');card.className='wordcard';
+  var en=document.createElement('button');en.type='button';en.className='en';en.textContent=it.en;
+  en.onclick=function(){if(confirm('刪除複習單字 '+it.en+'？')){review.splice(i,1);store.set('vocabReview_'+KEYU,review);render();}};
+  var zh=document.createElement('div');zh.className='zh';zh.textContent=it.zh;
+  var hint=document.createElement('div');hint.className='hint';hint.textContent='點英文單字刪除';
+  card.appendChild(en);card.appendChild(zh);card.appendChild(hint);list.appendChild(card);
+ });
+}
+function add(en,zh){
+ en=(en||'').trim();zh=(zh||'').trim();if(!en||!zh)return;
+ if(review.some(function(x){return x.en.toLowerCase()===en.toLowerCase()}))return;
+ review.push({en:en,zh:zh});store.set('vocabReview_'+KEYU,review);render();
+}
+document.querySelectorAll('.addbtn').forEach(function(b){
+ b.addEventListener('click',function(ev){
+  ev.preventDefault();ev.stopPropagation();
+  var w=b.closest('.w');add(w.dataset.word,w.dataset.def);
+  b.textContent='✓ 已加入';
+ });
+});
+document.getElementById('btnAdd').onclick=function(){
+ var en=document.getElementById('inEn'),zh=document.getElementById('inZh');
+ add(en.value,zh.value);en.value='';zh.value='';document.getElementById('btnAdd').disabled=true;en.focus();
+};
+document.getElementById('btnCopy').onclick=function(){
+ var t=review.map(function(x){return x.en+'：'+x.zh}).join('
+');
+ if(navigator.clipboard)navigator.clipboard.writeText(t);
+ this.textContent='已複製';
+};
+var inEn=document.getElementById('inEn'),inZh=document.getElementById('inZh'),btnAdd=document.getElementById('btnAdd');
+function validate(){btnAdd.disabled=!(inEn.value.trim()&&inZh.value.trim());}
+inEn.addEventListener('input',validate);inZh.addEventListener('input',validate);validate();
+var panel=document.getElementById('reviewPanel');
+document.getElementById('btnReview').onclick=function(){panel.classList.toggle('open');};
+var sel=document.getElementById('filterSel');
+function applyFilter(){
+ document.querySelectorAll('.passage').forEach(function(card){
+  var isDone=card.querySelector('.donechk').checked;
+  card.style.display=(sel.value==='all'||(sel.value==='done')===isDone)?'':'none';
+ });
+}
+sel.addEventListener('change',applyFilter);
+document.querySelectorAll('.donechk').forEach(function(c){c.addEventListener('change',applyFilter);});
+render();
+})();
+</script></body></html>
