@@ -67,7 +67,8 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 
 <div id="app" style="display:none">
 <div class="card" id="toolbar">
-<div class="row"><strong>工具列</strong><span id="whoami"></span><button id="reviewBtn">複習單字</button><button id="quizBtn">單字測驗</button><button id="logoutBtn">登出</button></div>
+<div class="row"><strong>工具列</strong><span id="whoami"></span><button id="logoutBtn">登出</button><button id="subjectBtn">學科測驗</button></div>
+<div class="row"><button id="reviewBtn">複習單字</button><button id="quizBtn">單字測驗</button></div>
 <div class="row">
 <label>分級 <select id="gradeSel"><option value="3-4">第 3–4 級</option><option value="5-6">第 5–6 級</option></select></label>
 <span class="gap"></span>
@@ -96,11 +97,26 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 <div class="row"><label>分級 <select id="quizGrade"><option value="all">全部</option><option value="3-4">第 3–4 級</option><option value="5-6">第 5–6 級</option></select></label><button id="quizStart">開始測驗</button><span class="note" id="quizInfo"></span></div>
 <div id="quizBody"></div>
 </div>
+
+<div class="card" id="subjectView" style="display:none">
+<div class="row"><button id="subjectBack">← 返回單字閱讀測驗</button><strong>學科測驗</strong></div>
+<div class="row">
+<label>科目 <select id="subjSel"><option value="chinese">國文</option><option value="english">英文</option><option value="mathb">數學B</option><option value="social">社會</option></select></label>
+<span class="gap"></span>
+<label>年份 <select id="yearSel"></select></label>
+<span class="gap"></span>
+<label>題目 <select id="qSel"></select></label>
+<span class="note" id="subjProgress"></span>
+</div>
+<div id="subjBody"></div>
+<div id="subjTrend"></div>
+</div>
 </div>
 </div>
 
-<script src="accounts.js?v=4"></script>
-<script src="data.js?v=4"></script>
+<script src="accounts.js?v=5"></script>
+<script src="data.js?v=5"></script>
+<script src="subject-data.js?v=1"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -224,6 +240,7 @@ function showView(v){
   $('passageCard').style.display=v==='main'?'block':'none';
   $('reviewView').style.display=v==='review'?'block':'none';
   $('quizView').style.display=v==='quiz'?'block':'none';
+  $('subjectView').style.display=v==='subject'?'block':'none';
   window.scrollTo(0,0);
 }
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
@@ -305,6 +322,93 @@ $('addBtn').addEventListener('click',function(){
   var btn=$('addBtn');btn.textContent=added?'✓ 已加入':'已加入過';
   setTimeout(function(){btn.textContent='新增'},1500);
 });
+
+function subjDone(){return load('subjdone',[])}
+function subjKey(s,q){return s+'-'+q.year+'-'+q.qno}
+function subjQuestions(){
+  var s=$('subjSel').value,y=parseInt($('yearSel').value);
+  return SUBJECTS[s].questions.filter(function(q){return q.year===y});
+}
+function optHtml(opts,name,multi){
+  return Object.keys(opts).map(function(k){
+    return '<label><input type="'+(multi?'checkbox':'radio')+'" name="'+name+'" value="'+k+'"> '+k+'. '+esc(opts[k])+'</label>';
+  }).join('');
+}
+function checkBlock(title,opts,answer,explain,id){
+  var multi=answer.length>1;
+  var html='<div class="q" id="'+id+'"><p>'+title+'</p>'+optHtml(opts,id+'opt',multi);
+  html+='<div class="row"><button id="'+id+'Btn">確認作答</button></div>';
+  html+='<div class="explain">解答：'+answer.join('、')+'。'+esc(explain||'')+'</div></div>';
+  return html;
+}
+function bindCheck(id,answer,onDone){
+  $(id+'Btn').addEventListener('click',function(){
+    var picked=Array.prototype.map.call(document.querySelectorAll('input[name='+id+'opt]:checked'),function(x){return x.value});
+    if(!picked.length){alert('請先選擇答案');return}
+    var box=$(id);box.classList.add('answered');
+    Array.prototype.forEach.call(box.querySelectorAll('label'),function(lab){
+      var v=lab.querySelector('input').value;
+      if(answer.indexOf(v)>=0)lab.classList.add('correct');
+      else if(picked.indexOf(v)>=0)lab.classList.add('wrong');
+    });
+    var ok=picked.slice().sort().join()===answer.slice().sort().join();
+    if(onDone)onDone(ok);
+  });
+}
+function renderSubject(){
+  var s=$('subjSel').value,data=SUBJECTS[s];
+  var years=[];data.questions.forEach(function(q){if(years.indexOf(q.year)<0)years.push(q.year)});
+  if(!$('yearSel').options.length||$('yearSel').dataset.subj!==s){
+    $('yearSel').innerHTML=years.map(function(y){return '<option value="'+y+'">'+y+' 年</option>'}).join('');
+    $('yearSel').dataset.subj=s;
+  }
+  var list=subjQuestions(),done=subjDone();
+  var cur=$('qSel').value;
+  $('qSel').innerHTML=list.map(function(q,i){
+    return '<option value="'+i+'">第 '+(i+1)+' 題（原題號 '+esc(q.qno)+'）'+(done.indexOf(subjKey(s,q))>=0?' ✓':'')+'</option>';
+  }).join('');
+  if(cur&&list[parseInt(cur)])$('qSel').value=cur;
+  var q=list[parseInt($('qSel').value)||0];if(!q)return;
+  var doneCount=data.questions.filter(function(x){return done.indexOf(subjKey(s,x))>=0}).length;
+  $('subjProgress').textContent=data.subject+'已完成 '+doneCount+' / '+data.questions.length+' 題';
+  var html='<span class="grade-label">'+data.subject+'・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span>';
+  html+='<div class="q" id="mainQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'mainopt',q.answer.length>1);
+  html+='<div class="row"><button id="mainQBtn">確認作答</button><span id="mainFeed"></span></div></div>';
+  html+='<div id="subjSteps" style="display:none">';
+  html+='<h3>解題推理</h3>'+q.reasoning.map(function(r){return '<p>'+esc(r)+'</p>'}).join('');
+  html+='<h3>理解原理</h3><p>'+esc(q.principle)+'</p><p><strong>常見誤解：</strong>'+esc(q.misconception)+'</p>';
+  html+='<h3>互動探索</h3>'+checkBlock(esc(q.exploration.prompt),q.exploration.options,q.exploration.answer,q.exploration.explanation,'expQ');
+  html+='<h3>觀念遷移</h3>'+checkBlock(esc(q.transfer.stem),q.transfer.options,q.transfer.answer,q.transfer.explanation,'transQ');
+  html+='<p class="note">'+esc(q.source_note||'')+(q.source_url?' <a href="'+q.source_url+'" target="_blank" rel="noopener">官方來源</a>':'')+'</p>';
+  html+='</div>';
+  $('subjBody').innerHTML=html;
+  bindCheck('mainQ',q.answer,function(ok){
+    $('mainFeed').innerHTML=ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>';
+    $('subjSteps').style.display='block';
+    var d=subjDone(),k=subjKey(s,q);
+    if(d.indexOf(k)<0){d.push(k);save('subjdone',d)}
+    var keep=$('qSel').value;renderSubjectKeep(keep);
+  });
+  bindCheck('expQ',q.exploration.answer,null);
+  bindCheck('transQ',q.transfer.answer,null);
+  var tr=data.trend;
+  $('subjTrend').innerHTML='<h3>'+data.subject+'趨勢與 116 推估</h3><p>'+esc(tr.summary)+'</p>'+
+    tr.predicted.map(function(t){return '<p><strong>'+esc(t.topic)+'</strong>（可能性：'+esc(t.confidence)+'）<br>'+esc(t.rationale)+'<br>練習建議：'+esc(t.practice)+'</p>'}).join('');
+}
+function renderSubjectKeep(idx){
+  var s=$('subjSel').value,data=SUBJECTS[s],done=subjDone(),list=subjQuestions();
+  $('qSel').innerHTML=list.map(function(q,i){
+    return '<option value="'+i+'">第 '+(i+1)+' 題（原題號 '+esc(q.qno)+'）'+(done.indexOf(subjKey(s,q))>=0?' ✓':'')+'</option>';
+  }).join('');
+  $('qSel').value=idx;
+  var doneCount=data.questions.filter(function(x){return done.indexOf(subjKey(s,x))>=0}).length;
+  $('subjProgress').textContent=data.subject+'已完成 '+doneCount+' / '+data.questions.length+' 題';
+}
+$('subjectBtn').addEventListener('click',function(){showView('subject');renderSubject()});
+$('subjectBack').addEventListener('click',function(){showView('main')});
+$('subjSel').addEventListener('change',function(){$('qSel').innerHTML='';renderSubject()});
+$('yearSel').addEventListener('change',function(){$('qSel').innerHTML='';renderSubject()});
+$('qSel').addEventListener('change',renderSubject);
 (function(){
   try{
     var s=localStorage.getItem('vocab_session');
