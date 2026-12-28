@@ -106,7 +106,7 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 <label>年份 <select id="yearSel"></select></label>
 <span class="gap"></span>
 <label>題目 <select id="qSel"></select></label>
-<span class="note" id="subjProgress"></span>
+<button id="subjReviewBtn">綜合複習</button><span class="note" id="subjProgress"></span>
 </div>
 <div id="subjBody"></div>
 <div id="subjTrend"></div>
@@ -114,8 +114,8 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=5"></script>
-<script src="data.js?v=5"></script>
+<script src="accounts.js?v=6"></script>
+<script src="data.js?v=6"></script>
 <script src="subject-data.js?v=1"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
@@ -371,8 +371,10 @@ function renderSubject(){
   var q=list[parseInt($('qSel').value)||0];if(!q)return;
   var doneCount=data.questions.filter(function(x){return done.indexOf(subjKey(s,x))>=0}).length;
   $('subjProgress').textContent=data.subject+'已完成 '+doneCount+' / '+data.questions.length+' 題';
+  var rev=load('subjreview',[]),inRev=rev.indexOf(subjKey(s,q))>=0;
   var html='<span class="grade-label">'+data.subject+'・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span>';
-  html+='<div class="q" id="mainQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'mainopt',q.answer.length>1);
+  html+='<div class="row"><label class="switch"><input type="checkbox" id="subjRevToggle"'+(inRev?' checked':'')+'><span class="slider"></span></label><span>加入複習</span><span class="added-tag" id="subjRevTag">'+(inRev?'✓ 已加入複習':'')+'</span></div>';
+  html+='<div class="q" id="mainQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'mainQopt',q.answer.length>1);
   html+='<div class="row"><button id="mainQBtn">確認作答</button><span id="mainFeed"></span></div></div>';
   html+='<div id="subjSteps" style="display:none">';
   html+='<h3>解題推理</h3>'+q.reasoning.map(function(r){return '<p>'+esc(r)+'</p>'}).join('');
@@ -381,6 +383,7 @@ function renderSubject(){
   html+='<h3>觀念遷移</h3>'+checkBlock(esc(q.transfer.stem),q.transfer.options,q.transfer.answer,q.transfer.explanation,'transQ');
   html+='<p class="note">'+esc(q.source_note||'')+(q.source_url?' <a href="'+q.source_url+'" target="_blank" rel="noopener">官方來源</a>':'')+'</p>';
   html+='</div>';
+  html+='<p><a id="subjNext">下一題 →</a></p>';
   $('subjBody').innerHTML=html;
   bindCheck('mainQ',q.answer,function(ok){
     $('mainFeed').innerHTML=ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>';
@@ -391,6 +394,21 @@ function renderSubject(){
   });
   bindCheck('expQ',q.exploration.answer,null);
   bindCheck('transQ',q.transfer.answer,null);
+  $('subjRevToggle').addEventListener('change',function(){
+    var r=load('subjreview',[]),k=subjKey(s,q),i=r.indexOf(k);
+    if(this.checked&&i<0)r.push(k);
+    if(!this.checked&&i>=0)r.splice(i,1);
+    save('subjreview',r);
+    $('subjRevTag').textContent=this.checked?'✓ 已加入複習':'';
+  });
+  $('subjNext').addEventListener('click',function(){
+    var all=data.questions,idx=all.indexOf(q),nq=all[(idx+1)%all.length];
+    $('yearSel').value=nq.year;
+    var yl=subjQuestions();
+    $('qSel').innerHTML=yl.map(function(x,i){return '<option value="'+i+'">第 '+(i+1)+' 題（原題號 '+esc(x.qno)+'）</option>'}).join('');
+    $('qSel').value=yl.indexOf(nq);
+    renderSubject();window.scrollTo(0,0);
+  });
   var tr=data.trend;
   $('subjTrend').innerHTML='<h3>'+data.subject+'趨勢與 116 推估</h3><p>'+esc(tr.summary)+'</p>'+
     tr.predicted.map(function(t){return '<p><strong>'+esc(t.topic)+'</strong>（可能性：'+esc(t.confidence)+'）<br>'+esc(t.rationale)+'<br>練習建議：'+esc(t.practice)+'</p>'}).join('');
@@ -404,6 +422,37 @@ function renderSubjectKeep(idx){
   var doneCount=data.questions.filter(function(x){return done.indexOf(subjKey(s,x))>=0}).length;
   $('subjProgress').textContent=data.subject+'已完成 '+doneCount+' / '+data.questions.length+' 題';
 }
+
+var subjQuiz=null;
+function renderSubjQuiz(){
+  var s=$('subjSel').value,data=SUBJECTS[s];
+  if(subjQuiz.idx>=subjQuiz.list.length){
+    $('subjBody').innerHTML='<p><strong>'+data.subject+'綜合複習完成！</strong>答對 '+subjQuiz.score+' / '+subjQuiz.list.length+' 題。</p><p><a id="subjQuizBack">返回學科測驗</a></p>';
+    $('subjQuizBack').addEventListener('click',function(){subjQuiz=null;renderSubject()});
+    return;
+  }
+  var q=subjQuiz.list[subjQuiz.idx];
+  var html='<span class="grade-label">'+data.subject+'綜合複習・第 '+(subjQuiz.idx+1)+' / '+subjQuiz.list.length+' 題・'+q.year+' 年原題號 '+esc(q.qno)+'</span>';
+  html+='<div class="q" id="quizQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'quizQopt',q.answer.length>1);
+  html+='<div class="row"><button id="quizQBtn">確認作答</button><span id="quizFeed"></span></div>';
+  html+='<div class="explain">'+q.reasoning.map(esc).join('<br>')+'<br><strong>原理：</strong>'+esc(q.principle)+'</div></div>';
+  html+='<p><a id="subjQuizExit">結束綜合複習</a></p>';
+  $('subjBody').innerHTML=html;
+  $('subjTrend').innerHTML='';
+  bindCheck('quizQ',q.answer,function(ok){
+    if(ok)subjQuiz.score++;
+    $('quizFeed').innerHTML=(ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>')+'　<button id="quizNextBtn">'+(subjQuiz.idx+1>=subjQuiz.list.length?'看結果':'下一題')+'</button>';
+    $('quizNextBtn').addEventListener('click',function(){subjQuiz.idx++;renderSubjQuiz();window.scrollTo(0,0)});
+  });
+  $('subjQuizExit').addEventListener('click',function(){subjQuiz=null;renderSubject()});
+}
+$('subjReviewBtn').addEventListener('click',function(){
+  var s=$('subjSel').value,data=SUBJECTS[s],rev=load('subjreview',[]);
+  var list=data.questions.filter(function(q){return rev.indexOf(subjKey(s,q))>=0});
+  if(!list.length){alert(data.subject+'還沒有加入複習的題目，先在題目上方打開「加入複習」開關。');return}
+  subjQuiz={list:shuffle(list.slice()),idx:0,score:0};
+  renderSubjQuiz();
+});
 $('subjectBtn').addEventListener('click',function(){showView('subject');renderSubject()});
 $('subjectBack').addEventListener('click',function(){showView('main')});
 $('subjSel').addEventListener('change',function(){$('qSel').innerHTML='';renderSubject()});
