@@ -99,8 +99,8 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=3"></script>
-<script src="data.js?v=3"></script>
+<script src="accounts.js?v=4"></script>
+<script src="data.js?v=4"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -201,7 +201,7 @@ function renderReview(){
   grid.innerHTML=list.length?'':'<span class="note">尚未加入複習單字。</span>';
   list.forEach(function(item){
     var d=document.createElement('div');d.className='review-card';
-    d.innerHTML='<div class="en"></div><div class="zh"></div>'+(item.grade?'<div class="gr">第 '+item.grade.replace('-','–')+' 級</div>':'');
+    d.innerHTML='<div class="en"></div><div class="zh"></div>'+'<div class="gr">'+(item.grade?'第 '+item.grade.replace('-','–')+' 級':'通用')+'</div>';
     d.querySelector('.en').textContent=item.en;
     d.querySelector('.zh').textContent=item.zh;
     d.querySelector('.en').addEventListener('click',function(){
@@ -288,11 +288,11 @@ $('quizBtn').addEventListener('click',function(){showView('quiz')});
 $('quizBack').addEventListener('click',function(){showView('main')});
 $('quizStart').addEventListener('click',function(){
   var g=$('quizGrade').value,all=load('review',[]);
-  var pool=all.filter(function(x){return g==='all'||x.grade===g});
+  var pool=all.filter(function(x){return g==='all'||!x.grade||x.grade===g});
   if(all.length<4){$('quizInfo').textContent='複習單字至少要有 4 個才能出題（目前 '+all.length+' 個）。';return}
   if(!pool.length){$('quizInfo').textContent='這一級還沒有加入的單字。';return}
-  $('quizInfo').textContent='共 '+pool.length+' 個單字，隨機出題不重複。';
-  quiz={pool:shuffle(pool.slice()),idx:0,score:0,wrong:[]};
+  $('quizInfo').textContent='共 '+pool.length+' 個單字，每次最多測驗 20 題，隨機出題不重複。';
+  quiz={pool:shuffle(pool.slice()).slice(0,20),idx:0,score:0,wrong:[]};
   quizQuestion();
 });
 function checkAdd(){$('addBtn').disabled=!($('addEn').value.trim()&&$('addZh').value.trim())}
@@ -300,7 +300,7 @@ $('addEn').addEventListener('input',checkAdd);
 $('addZh').addEventListener('input',checkAdd);
 $('addBtn').addEventListener('click',function(){
   var en=$('addEn').value.trim();
-  var added=addReview(en,$('addZh').value.trim(),$('gradeSel').value);
+  var added=addReview(en,$('addZh').value.trim(),null);
   $('addEn').value='';$('addZh').value='';checkAdd();
   var btn=$('addBtn');btn.textContent=added?'✓ 已加入':'已加入過';
   setTimeout(function(){btn.textContent='新增'},1500);
