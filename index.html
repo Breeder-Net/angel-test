@@ -114,8 +114,8 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=6"></script>
-<script src="data.js?v=6"></script>
+<script src="accounts.js?v=7"></script>
+<script src="data.js?v=7"></script>
 <script src="subject-data.js?v=1"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
@@ -383,7 +383,7 @@ function renderSubject(){
   html+='<h3>觀念遷移</h3>'+checkBlock(esc(q.transfer.stem),q.transfer.options,q.transfer.answer,q.transfer.explanation,'transQ');
   html+='<p class="note">'+esc(q.source_note||'')+(q.source_url?' <a href="'+q.source_url+'" target="_blank" rel="noopener">官方來源</a>':'')+'</p>';
   html+='</div>';
-  html+='<p><a id="subjNext">下一題 →</a></p>';
+  html+='<div class="row"><button id="subjNext">下一題</button></div>';
   $('subjBody').innerHTML=html;
   bindCheck('mainQ',q.answer,function(ok){
     $('mainFeed').innerHTML=ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>';
@@ -410,8 +410,9 @@ function renderSubject(){
     renderSubject();window.scrollTo(0,0);
   });
   var tr=data.trend;
-  $('subjTrend').innerHTML='<h3>'+data.subject+'趨勢與 116 推估</h3><p>'+esc(tr.summary)+'</p>'+
-    tr.predicted.map(function(t){return '<p><strong>'+esc(t.topic)+'</strong>（可能性：'+esc(t.confidence)+'）<br>'+esc(t.rationale)+'<br>練習建議：'+esc(t.practice)+'</p>'}).join('');
+  $('subjTrend').innerHTML='<div class="row"><label>'+data.subject+'趨勢與 116 推估 <select id="trendSel"><option value="hide">不顯示</option><option value="show">顯示</option></select></label></div><div id="trendBody" style="display:none"><p>'+esc(tr.summary)+'</p>'+
+    tr.predicted.map(function(t){return '<p><strong>'+esc(t.topic)+'</strong>（可能性：'+esc(t.confidence)+'）<br>'+esc(t.rationale)+'<br>練習建議：'+esc(t.practice)+'</p>'}).join('')+'</div>';
+  $('trendSel').addEventListener('change',function(){$('trendBody').style.display=this.value==='show'?'block':'none'});
 }
 function renderSubjectKeep(idx){
   var s=$('subjSel').value,data=SUBJECTS[s],done=subjDone(),list=subjQuestions();
