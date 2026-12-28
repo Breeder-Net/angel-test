@@ -8,7 +8,11 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#f6f1e7;color:#333;line-height:1.7}
 .wrap{max-width:860px;margin:0 auto;padding:16px}
-h1{font-size:1.5rem;margin:8px 0 14px}
+h1{font-size:1.5rem;margin:0}
+.page-head{display:flex;align-items:center;gap:26px;margin:8px 0 14px}
+.head-nav{margin-left:auto;display:flex;gap:14px;flex-wrap:wrap}
+body.login .page-head{justify-content:center}
+body.login h1{text-align:center}
 .card{background:#fffdf8;border:1px solid #e3d9c6;border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
 .row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0}
 .gap{width:26px}
@@ -53,9 +57,9 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 #loginErr{color:#b03a3a;display:none}
 </style>
 </head>
-<body class="words-off">
+<body class="words-off login">
 <div class="wrap">
-<h1>ANGEL 的單字閱讀測驗</h1>
+<div class="page-head"><h1>ANGEL 的單字閱讀測驗</h1><div class="head-nav" id="headNav" style="display:none"><button id="navEnglish">英文閱讀測驗</button><button id="navSubject">學科測驗</button></div></div>
 
 <div id="loginCard" class="card">
 <p><strong>請先登入</strong></p>
@@ -67,7 +71,7 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 
 <div id="app" style="display:none">
 <div class="card" id="toolbar">
-<div class="row"><strong>工具列</strong><span id="whoami"></span><button id="logoutBtn">登出</button><button id="subjectBtn">學科測驗</button></div>
+<div class="row"><strong>工具列</strong><span id="whoami"></span><button id="logoutBtn">登出</button></div>
 <div class="row"><button id="reviewBtn">複習單字</button><button id="quizBtn">單字測驗</button></div>
 <div class="row">
 <label>分級 <select id="gradeSel"><option value="3-4">第 3–4 級</option><option value="5-6">第 5–6 級</option></select></label>
@@ -88,18 +92,18 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 <div class="card" id="passageCard"></div>
 
 <div class="card" id="reviewView" style="display:none">
-<div class="row"><button id="reviewBack">← 返回閱讀測驗</button><strong>單字複習</strong><span class="note">依字母順序排列，點英文單字可刪除</span></div>
+<div class="row"><strong>單字複習</strong><span class="note">依字母順序排列，點英文單字可刪除</span></div>
 <div class="review-grid" id="reviewGrid"></div>
 </div>
 
 <div class="card" id="quizView" style="display:none">
-<div class="row"><button id="quizBack">← 返回閱讀測驗</button><strong>單字測驗</strong></div>
+<div class="row"><strong>單字測驗</strong></div>
 <div class="row"><label>分級 <select id="quizGrade"><option value="all">全部</option><option value="3-4">第 3–4 級</option><option value="5-6">第 5–6 級</option></select></label><button id="quizStart">開始測驗</button><span class="note" id="quizInfo"></span></div>
 <div id="quizBody"></div>
 </div>
 
 <div class="card" id="subjectView" style="display:none">
-<div class="row"><button id="subjectBack">← 返回單字閱讀測驗</button><strong>學科測驗</strong></div>
+<div class="row"><strong>學科測驗</strong></div>
 <div class="row">
 <label>科目 <select id="subjSel"><option value="chinese">國文</option><option value="english">英文</option><option value="mathb">數學B</option><option value="social">社會</option></select></label>
 <span class="gap"></span>
@@ -114,9 +118,9 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=7"></script>
-<script src="data.js?v=7"></script>
-<script src="subject-data.js?v=1"></script>
+<script src="accounts.js?v=8"></script>
+<script src="data.js?v=8"></script>
+<script src="subject-data.js?v=2"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -275,6 +279,7 @@ function quizQuestion(){
 }
 function enterApp(acct){
   user=acct.user;
+  document.body.classList.remove('login');$('headNav').style.display='flex';
   $('loginCard').style.display='none';$('app').style.display='block';
   $('whoami').textContent='登入者：'+acct.name;
   renderReview();
@@ -284,8 +289,8 @@ function enterApp(acct){
 }
 $('loginBtn').addEventListener('click',function(){
   var u=$('loginUser').value.trim(),pw=$('loginPass').value;
-  var acct=ACCOUNTS.filter(function(a){return a.user===u&&a.pass===pw})[0];
-  if(acct){try{localStorage.setItem('vocab_session',u)}catch(e){}enterApp(acct)}
+  var acct=ACCOUNTS.filter(function(a){return a.user.length===u.length&&a.user.charAt(0).toLowerCase()===u.charAt(0).toLowerCase()&&a.user.slice(1)===u.slice(1)&&a.pass===pw})[0];
+  if(acct){try{localStorage.setItem('vocab_session',acct.user)}catch(e){}enterApp(acct)}
   else $('loginErr').style.display='block';
 });
 $('logoutBtn').addEventListener('click',function(){
@@ -300,9 +305,7 @@ $('gradeSel').addEventListener('change',function(){
 $('undoneSel').addEventListener('change',function(){if(this.value)renderPassage(byId(this.value))});
 $('doneSel').addEventListener('change',function(){if(this.value)renderPassage(byId(this.value))});
 $('reviewBtn').addEventListener('click',function(){renderReview();showView('review')});
-$('reviewBack').addEventListener('click',function(){showView('main')});
 $('quizBtn').addEventListener('click',function(){showView('quiz')});
-$('quizBack').addEventListener('click',function(){showView('main')});
 $('quizStart').addEventListener('click',function(){
   var g=$('quizGrade').value,all=load('review',[]);
   var pool=all.filter(function(x){return g==='all'||!x.grade||x.grade===g});
@@ -428,8 +431,7 @@ var subjQuiz=null;
 function renderSubjQuiz(){
   var s=$('subjSel').value,data=SUBJECTS[s];
   if(subjQuiz.idx>=subjQuiz.list.length){
-    $('subjBody').innerHTML='<p><strong>'+data.subject+'綜合複習完成！</strong>答對 '+subjQuiz.score+' / '+subjQuiz.list.length+' 題。</p><p><a id="subjQuizBack">返回學科測驗</a></p>';
-    $('subjQuizBack').addEventListener('click',function(){subjQuiz=null;renderSubject()});
+    $('subjBody').innerHTML='<p><strong>'+data.subject+'綜合複習完成！</strong>答對 '+subjQuiz.score+' / '+subjQuiz.list.length+' 題。</p>';
     return;
   }
   var q=subjQuiz.list[subjQuiz.idx];
@@ -437,7 +439,6 @@ function renderSubjQuiz(){
   html+='<div class="q" id="quizQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'quizQopt',q.answer.length>1);
   html+='<div class="row"><button id="quizQBtn">確認作答</button><span id="quizFeed"></span></div>';
   html+='<div class="explain">'+q.reasoning.map(esc).join('<br>')+'<br><strong>原理：</strong>'+esc(q.principle)+'</div></div>';
-  html+='<p><a id="subjQuizExit">結束綜合複習</a></p>';
   $('subjBody').innerHTML=html;
   $('subjTrend').innerHTML='';
   bindCheck('quizQ',q.answer,function(ok){
@@ -445,7 +446,6 @@ function renderSubjQuiz(){
     $('quizFeed').innerHTML=(ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>')+'　<button id="quizNextBtn">'+(subjQuiz.idx+1>=subjQuiz.list.length?'看結果':'下一題')+'</button>';
     $('quizNextBtn').addEventListener('click',function(){subjQuiz.idx++;renderSubjQuiz();window.scrollTo(0,0)});
   });
-  $('subjQuizExit').addEventListener('click',function(){subjQuiz=null;renderSubject()});
 }
 $('subjReviewBtn').addEventListener('click',function(){
   var s=$('subjSel').value,data=SUBJECTS[s],rev=load('subjreview',[]);
@@ -454,8 +454,8 @@ $('subjReviewBtn').addEventListener('click',function(){
   subjQuiz={list:shuffle(list.slice()),idx:0,score:0};
   renderSubjQuiz();
 });
-$('subjectBtn').addEventListener('click',function(){showView('subject');renderSubject()});
-$('subjectBack').addEventListener('click',function(){showView('main')});
+$('navEnglish').addEventListener('click',function(){subjQuiz=null;showView('main')});
+$('navSubject').addEventListener('click',function(){subjQuiz=null;showView('subject');renderSubject()});
 $('subjSel').addEventListener('change',function(){$('qSel').innerHTML='';renderSubject()});
 $('yearSel').addEventListener('change',function(){$('qSel').innerHTML='';renderSubject()});
 $('qSel').addEventListener('change',renderSubject);
