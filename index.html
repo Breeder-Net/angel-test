@@ -127,9 +127,10 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=11"></script>
-<script src="data.js?v=11"></script>
-<script src="subject-data.js?v=5"></script>
+<script src="accounts.js?v=12"></script>
+<script src="data.js?v=12"></script>
+<script src="subject-data.js?v=6"></script>
+<script src="dict.js?v=1"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -160,6 +161,7 @@ document.addEventListener('click',function(ev){
   var box=$('wordBox');
   if(!box||box.style.display!=='block')return;
   if(ev.target.closest&&ev.target.closest('#wordBox,.word,.phrase'))return;
+  var sel=window.getSelection();if(sel&&!sel.isCollapsed&&sel.toString().trim())return;
   box.style.display='none';openWordEl=null;
 });
 function inPhraseReview(en){return load('phrasereview',[]).some(function(x){return x.en.toLowerCase()===en.toLowerCase()})}
@@ -168,6 +170,41 @@ function addPhraseReview(en,zh,grade){
   if(list.some(function(x){return x.en.toLowerCase()===en.toLowerCase()}))return false;
   list.push({en:en,zh:zh,grade:grade||null});save('phrasereview',list);return true;
 }
+
+var selTimer=null;
+function lookupDict(text){
+  var key=text.toLowerCase().replace(/\s+/g,' ');
+  if(typeof DICT!=='undefined'&&DICT[key])return DICT[key];
+  var w=key;
+  var stems=[w.replace(/ies$/,'y'),w.replace(/es$/,''),w.replace(/s$/,''),w.replace(/ing$/,''),w.replace(/ing$/,'e'),w.replace(/ed$/,''),w.replace(/ed$/,'e'),w.replace(/ly$/,'')];
+  for(var i=0;i<stems.length;i++){if(DICT[stems[i]])return DICT[stems[i]]}
+  return null;
+}
+document.addEventListener('selectionchange',function(){
+  clearTimeout(selTimer);
+  selTimer=setTimeout(function(){
+    var sel=window.getSelection();
+    if(!sel||sel.isCollapsed)return;
+    var text=sel.toString().trim().replace(/\s+/g,' ');
+    if(!/^[A-Za-z][A-Za-z' -]*$/.test(text)||text.split(' ').length>4)return;
+    var node=sel.anchorNode,card=$('passageCard'),box=$('wordBox');
+    if(!card||!box||!node||!card.contains(node))return;
+    if(node.parentElement&&node.parentElement.closest('#wordBox'))return;
+    var rect=sel.getRangeAt(0).getBoundingClientRect(),cardRect=card.getBoundingClientRect();
+    var mean=lookupDict(text);
+    var isPhrase=text.indexOf(' ')>0;
+    function drawSel(){
+      var added=isPhrase?inPhraseReview(text):inReview(text);
+      box.innerHTML='<strong>'+esc(text)+'</strong>　'+(mean?esc(mean):'查無解釋')+'　'+(mean?(added?'<span class="added-tag">✓ 已加入複習</span>':'<button id="addReviewBtn">＋加入複習</button>'):'');
+      if(mean&&!added)$('addReviewBtn').addEventListener('click',function(ev){ev.stopPropagation();if(isPhrase)addPhraseReview(text,mean,byId(currentId).group);else addReview(text,mean,byId(currentId).group);drawSel()});
+    }
+    drawSel();
+    box.style.display='block';openWordEl=null;
+    box.style.top=(rect.bottom-cardRect.top+4)+'px';
+    var maxLeft=Math.max(8,card.clientWidth-box.offsetWidth-8);
+    box.style.left=Math.min(Math.max(8,rect.left-cardRect.left),maxLeft)+'px';
+  },350);
+});
 function renderPassage(p){
   currentId=p.id;
   var html='<span class="grade-label">第 '+p.group.replace('-','–')+' 級・序號 '+pad(p.serial)+'</span>';
