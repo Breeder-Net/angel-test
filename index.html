@@ -127,10 +127,10 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=12"></script>
-<script src="data.js?v=12"></script>
-<script src="subject-data.js?v=6"></script>
-<script src="dict.js?v=1"></script>
+<script src="accounts.js?v=13"></script>
+<script src="data.js?v=13"></script>
+<script src="subject-data.js?v=7"></script>
+<script src="dict.js?v=2"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -147,8 +147,8 @@ function refreshSerials(){
   var g=$('gradeSel').value,list=groupPassages(g);
   function fill(sel,items){
     sel.innerHTML='';
-    if(!items.length){var o=document.createElement('option');o.textContent='（無）';o.value='';sel.appendChild(o);return}
-    items.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=pad(p.serial);sel.appendChild(o)});
+    var ph=document.createElement('option');ph.textContent=items.length?'請選擇':'（無）';ph.value='';sel.appendChild(ph);
+    items.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=pad(p.serial)+' '+p.title;sel.appendChild(o)});
   }
   fill($('undoneSel'),list.filter(function(p){return !isDone(p.id)}));
   fill($('doneSel'),list.filter(function(p){return isDone(p.id)}));
@@ -225,11 +225,11 @@ function renderPassage(p){
     });
     html+='<div class="explain">解答：'+'ABCD'[q.answer]+'。'+esc(q.explain)+'</div></div>';
   });
-  html+='<div class="row"><label><input type="checkbox" id="doneChk"> 標記這篇已完成</label></div>';
+  html+='<div class="row"><label class="switch"><input type="checkbox" id="doneChk"><span class="slider"></span></label><span>已完成開關</span><span id="doneState"></span></div>';
   html+='<p><a id="nextLink">下一篇 →</a> <span class="note" id="nextNote"></span></p>';
   $('passageCard').innerHTML=html;
   document.body.classList.add('words-off');document.body.classList.add('phrases-off');openWordEl=null;
-  $('doneChk').checked=isDone(p.id);
+  $('doneChk').checked=isDone(p.id);$('doneState').textContent=isDone(p.id)?'✓ 已完成':'未完成';
   $('doneTag').style.display=isDone(p.id)?'inline-block':'none';
   $('wordToggle').addEventListener('change',function(){
     document.body.classList.toggle('words-off',!this.checked);
@@ -278,6 +278,7 @@ function renderPassage(p){
     if(!this.checked&&i>=0)d.splice(i,1);
     save('done',d);
     $('doneTag').style.display=this.checked?'inline-block':'none';
+    $('doneState').textContent=this.checked?'✓ 已完成':'未完成';
     refreshSerials();
   });
   $('nextLink').addEventListener('click',function(){
