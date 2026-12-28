@@ -36,7 +36,8 @@ select,input[type=text],input[type=password]{font-size:1rem;padding:8px 10px;bor
 .passage-text{font-size:1.12rem}
 .word{border-bottom:2px dotted #2f6f8f;cursor:pointer;color:#1d4e63}
 body.words-off .word{border-bottom:none;cursor:default;color:inherit}
-#wordBox{display:none;background:#eef5f8;border:1px solid #cfe0e8;border-radius:10px;padding:10px 14px;margin:10px 0}
+#passageCard{position:relative}
+#wordBox{display:none;position:absolute;z-index:20;background:#eef5f8;border:1px solid #b9d2de;border-radius:10px;padding:8px 12px;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:min(340px,92%)}
 .q{margin:16px 0}
 .q p{font-weight:600;margin:6px 0}
 .q label{display:block;padding:6px 10px;border-radius:8px;cursor:pointer}
@@ -118,9 +119,9 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=9"></script>
-<script src="data.js?v=9"></script>
-<script src="subject-data.js?v=3"></script>
+<script src="accounts.js?v=10"></script>
+<script src="data.js?v=10"></script>
+<script src="subject-data.js?v=4"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -170,21 +171,28 @@ function renderPassage(p){
   document.body.classList.add('words-off');
   $('doneChk').checked=isDone(p.id);
   $('doneTag').style.display=isDone(p.id)?'inline-block':'none';
+  var openWordEl=null;
   $('wordToggle').addEventListener('change',function(){
     document.body.classList.toggle('words-off',!this.checked);
-    if(!this.checked)$('wordBox').style.display='none';
+    if(!this.checked){$('wordBox').style.display='none';openWordEl=null}
   });
   Array.prototype.forEach.call(document.querySelectorAll('.word'),function(el){
     el.addEventListener('click',function(){
       if(document.body.classList.contains('words-off'))return;
       var box=$('wordBox');
+      if(openWordEl===el&&box.style.display==='block'){box.style.display='none';openWordEl=null;return}
+      openWordEl=el;
       function drawBox(){
         var added=inReview(el.dataset.word);
         box.innerHTML='<strong>'+esc(el.dataset.word)+'</strong>　'+esc(el.dataset.mean)+'　'+(added?'<span class="added-tag">✓ 已加入複習</span>':'<button id="addReviewBtn">＋加入複習</button>');
-        if(!added)$('addReviewBtn').addEventListener('click',function(){addReview(el.dataset.word,el.dataset.mean,byId(currentId).group);drawBox()});
+        if(!added)$('addReviewBtn').addEventListener('click',function(ev){ev.stopPropagation();addReview(el.dataset.word,el.dataset.mean,byId(currentId).group);drawBox()});
       }
       drawBox();
       box.style.display='block';
+      var card=$('passageCard');
+      box.style.top=(el.offsetTop+el.offsetHeight+4)+'px';
+      var maxLeft=Math.max(8,card.clientWidth-box.offsetWidth-8);
+      box.style.left=Math.min(Math.max(8,el.offsetLeft),maxLeft)+'px';
     });
   });
   p.questions.forEach(function(q,qi){
