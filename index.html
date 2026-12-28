@@ -18,11 +18,15 @@ select,input[type=text],input[type=password]{font-size:1rem;padding:8px 10px;bor
 #addEn{width:15ch}
 #addZh{width:15em;max-width:100%}
 .note{color:#777;font-size:.92rem;margin:4px 0}
-#reviewPanel{display:none}
 .review-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:10px}
 .review-card{background:#eef5f8;border:1px solid #cfe0e8;border-radius:10px;padding:10px 12px;text-align:center}
 .review-card .en{font-weight:700;color:#2f6f8f;cursor:pointer;font-size:1.05rem}
 .review-card .zh{color:#555;font-size:.95rem}
+.review-card .gr{color:#999;font-size:.8rem}
+.quiz-opt{display:block;width:100%;text-align:left;margin:8px 0;background:#fff;color:#333;border:1px solid #cbbfa5}
+.quiz-opt.correct{background:#dff0e2;border-color:#3d8b4f}
+.quiz-opt.wrong{background:#f7dddd;border-color:#b03a3a}
+.added-tag{color:#3d8b4f;font-weight:700}
 .grade-label{display:inline-block;background:#2f6f8f;color:#fff;border-radius:999px;padding:2px 14px;font-size:.9rem}
 .done-tag{display:none;background:#3d8b4f;color:#fff;border-radius:999px;padding:2px 14px;font-size:.9rem;margin-left:8px}
 .passage-text{font-size:1.12rem}
@@ -63,7 +67,7 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 
 <div id="app" style="display:none">
 <div class="card" id="toolbar">
-<div class="row"><strong>工具列</strong><span id="whoami"></span><button id="reviewBtn">複習單字</button><button id="logoutBtn">登出</button></div>
+<div class="row"><strong>工具列</strong><span id="whoami"></span><button id="reviewBtn">複習單字</button><button id="quizBtn">單字測驗</button><button id="logoutBtn">登出</button></div>
 <div class="row">
 <label>分級 <select id="gradeSel"><option value="3-4">第 3–4 級</option><option value="5-6">第 5–6 級</option></select></label>
 <span class="gap"></span>
@@ -78,15 +82,25 @@ body.words-off .word{border-bottom:none;cursor:default;color:inherit}
 <button id="addBtn" disabled>新增</button>
 </div>
 <p class="note">英文與中文意思都要輸入，才能新增。</p>
-<div id="reviewPanel"><strong>單字複習</strong><span class="note">（點英文單字可刪除）</span><div class="review-grid" id="reviewGrid"></div></div>
 </div>
 
 <div class="card" id="passageCard"></div>
+
+<div class="card" id="reviewView" style="display:none">
+<div class="row"><button id="reviewBack">← 返回閱讀測驗</button><strong>單字複習</strong><span class="note">依字母順序排列，點英文單字可刪除</span></div>
+<div class="review-grid" id="reviewGrid"></div>
+</div>
+
+<div class="card" id="quizView" style="display:none">
+<div class="row"><button id="quizBack">← 返回閱讀測驗</button><strong>單字測驗</strong></div>
+<div class="row"><label>分級 <select id="quizGrade"><option value="all">全部</option><option value="3-4">第 3–4 級</option><option value="5-6">第 5–6 級</option></select></label><button id="quizStart">開始測驗</button><span class="note" id="quizInfo"></span></div>
+<div id="quizBody"></div>
+</div>
 </div>
 </div>
 
-<script src="accounts.js?v=2"></script>
-<script src="data.js?v=2"></script>
+<script src="accounts.js?v=3"></script>
+<script src="data.js?v=3"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -144,9 +158,13 @@ function renderPassage(p){
     el.addEventListener('click',function(){
       if(document.body.classList.contains('words-off'))return;
       var box=$('wordBox');
-      box.innerHTML='<strong>'+esc(el.dataset.word)+'</strong>　'+esc(el.dataset.mean)+'　<button id="addReviewBtn">＋加入複習</button>';
+      function drawBox(){
+        var added=inReview(el.dataset.word);
+        box.innerHTML='<strong>'+esc(el.dataset.word)+'</strong>　'+esc(el.dataset.mean)+'　'+(added?'<span class="added-tag">✓ 已加入複習</span>':'<button id="addReviewBtn">＋加入複習</button>');
+        if(!added)$('addReviewBtn').addEventListener('click',function(){addReview(el.dataset.word,el.dataset.mean,byId(currentId).group);drawBox()});
+      }
+      drawBox();
       box.style.display='block';
-      $('addReviewBtn').addEventListener('click',function(){addReview(el.dataset.word,el.dataset.mean)});
     });
   });
   p.questions.forEach(function(q,qi){
@@ -179,11 +197,11 @@ function renderPassage(p){
   refreshSerials();
 }
 function renderReview(){
-  var list=load('review',[]),grid=$('reviewGrid');
+  var list=load('review',[]).slice().sort(function(a,b){return a.en.toLowerCase()<b.en.toLowerCase()?-1:1}),grid=$('reviewGrid');
   grid.innerHTML=list.length?'':'<span class="note">尚未加入複習單字。</span>';
   list.forEach(function(item){
     var d=document.createElement('div');d.className='review-card';
-    d.innerHTML='<div class="en"></div><div class="zh"></div>';
+    d.innerHTML='<div class="en"></div><div class="zh"></div>'+(item.grade?'<div class="gr">第 '+item.grade.replace('-','–')+' 級</div>':'');
     d.querySelector('.en').textContent=item.en;
     d.querySelector('.zh').textContent=item.zh;
     d.querySelector('.en').addEventListener('click',function(){
@@ -195,10 +213,48 @@ function renderReview(){
     grid.appendChild(d);
   });
 }
-function addReview(en,zh){
+function inReview(en){return load('review',[]).some(function(x){return x.en.toLowerCase()===en.toLowerCase()})}
+function addReview(en,zh,grade){
   var list=load('review',[]);
-  if(list.some(function(x){return x.en.toLowerCase()===en.toLowerCase()}))return;
-  list.push({en:en,zh:zh});save('review',list);renderReview();
+  if(list.some(function(x){return x.en.toLowerCase()===en.toLowerCase()}))return false;
+  list.push({en:en,zh:zh,grade:grade||null});save('review',list);renderReview();return true;
+}
+function showView(v){
+  $('toolbar').style.display=v==='main'?'block':'none';
+  $('passageCard').style.display=v==='main'?'block':'none';
+  $('reviewView').style.display=v==='review'?'block':'none';
+  $('quizView').style.display=v==='quiz'?'block':'none';
+  window.scrollTo(0,0);
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+var quiz=null;
+function quizQuestion(){
+  var body=$('quizBody');
+  if(quiz.idx>=quiz.pool.length){
+    body.innerHTML='<p><strong>測驗完成！</strong>答對 '+quiz.score+' / '+quiz.pool.length+' 題。</p>'+(quiz.wrong.length?'<p>答錯的單字：'+quiz.wrong.map(function(w){return esc(w.en)+'（'+esc(w.zh)+'）'}).join('、')+'</p>':'<p>全部答對，很好！</p>');
+    return;
+  }
+  var item=quiz.pool[quiz.idx];
+  var others=shuffle(load('review',[]).filter(function(x){return x.en.toLowerCase()!==item.en.toLowerCase()})).slice(0,3);
+  var opts=shuffle([item].concat(others));
+  var html='<p class="note">第 '+(quiz.idx+1)+' / '+quiz.pool.length+' 題　目前答對 '+quiz.score+' 題</p>';
+  html+='<h2>'+esc(item.en)+'</h2><p>這個單字的中文意思是？</p>';
+  opts.forEach(function(o){html+='<button class="quiz-opt" data-en="'+esc(o.en)+'">'+esc(o.zh)+'</button>'});
+  html+='<p id="quizFeed"></p>';
+  body.innerHTML=html;
+  Array.prototype.forEach.call(body.querySelectorAll('.quiz-opt'),function(btn){
+    btn.addEventListener('click',function(){
+      var ok=btn.dataset.en.toLowerCase()===item.en.toLowerCase();
+      Array.prototype.forEach.call(body.querySelectorAll('.quiz-opt'),function(b){
+        b.disabled=true;
+        if(b.dataset.en.toLowerCase()===item.en.toLowerCase())b.classList.add('correct');
+        else if(b===btn)b.classList.add('wrong');
+      });
+      if(ok)quiz.score++;else quiz.wrong.push(item);
+      $('quizFeed').innerHTML=(ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確意思：'+esc(item.zh)+'</span>')+'　<button id="quizNext">'+(quiz.idx+1>=quiz.pool.length?'看結果':'下一題')+'</button>';
+      $('quizNext').addEventListener('click',function(){quiz.idx++;quizQuestion()});
+    });
+  });
 }
 function enterApp(acct){
   user=acct.user;
@@ -226,16 +282,28 @@ $('gradeSel').addEventListener('change',function(){
 });
 $('undoneSel').addEventListener('change',function(){if(this.value)renderPassage(byId(this.value))});
 $('doneSel').addEventListener('change',function(){if(this.value)renderPassage(byId(this.value))});
-$('reviewBtn').addEventListener('click',function(){
-  var p=$('reviewPanel');p.style.display=p.style.display==='block'?'none':'block';
+$('reviewBtn').addEventListener('click',function(){renderReview();showView('review')});
+$('reviewBack').addEventListener('click',function(){showView('main')});
+$('quizBtn').addEventListener('click',function(){showView('quiz')});
+$('quizBack').addEventListener('click',function(){showView('main')});
+$('quizStart').addEventListener('click',function(){
+  var g=$('quizGrade').value,all=load('review',[]);
+  var pool=all.filter(function(x){return g==='all'||x.grade===g});
+  if(all.length<4){$('quizInfo').textContent='複習單字至少要有 4 個才能出題（目前 '+all.length+' 個）。';return}
+  if(!pool.length){$('quizInfo').textContent='這一級還沒有加入的單字。';return}
+  $('quizInfo').textContent='共 '+pool.length+' 個單字，隨機出題不重複。';
+  quiz={pool:shuffle(pool.slice()),idx:0,score:0,wrong:[]};
+  quizQuestion();
 });
 function checkAdd(){$('addBtn').disabled=!($('addEn').value.trim()&&$('addZh').value.trim())}
 $('addEn').addEventListener('input',checkAdd);
 $('addZh').addEventListener('input',checkAdd);
 $('addBtn').addEventListener('click',function(){
-  addReview($('addEn').value.trim(),$('addZh').value.trim());
+  var en=$('addEn').value.trim();
+  var added=addReview(en,$('addZh').value.trim(),$('gradeSel').value);
   $('addEn').value='';$('addZh').value='';checkAdd();
-  $('reviewPanel').style.display='block';
+  var btn=$('addBtn');btn.textContent=added?'✓ 已加入':'已加入過';
+  setTimeout(function(){btn.textContent='新增'},1500);
 });
 (function(){
   try{
