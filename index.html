@@ -138,9 +138,9 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=15"></script>
-<script src="data.js?v=15"></script>
-<script src="subject-data.js?v=8"></script>
+<script src="accounts.js?v=16"></script>
+<script src="data.js?v=16"></script>
+<script src="subject-data.js?v=9"></script>
 <script src="dict.js?v=3"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
@@ -525,8 +525,11 @@ function renderSubject(){
   var rev=load('subjreview',[]),inRev=rev.indexOf(subjKey(s,q))>=0;
   var html='<span class="grade-label">'+data.subject+'・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span>';
   html+='<div class="row"><label class="switch"><input type="checkbox" id="subjRevToggle"'+(inRev?' checked':'')+'><span class="slider"></span></label><span>加入複習</span><span class="added-tag" id="subjRevTag">'+(inRev?'✓ 已加入複習':'')+'</span></div>';
-  html+='<div class="q" id="mainQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'mainQopt',q.answer.length>1);
-  html+='<div class="row"><button id="mainQBtn">確認作答</button><span id="mainFeed"></span></div></div>';
+  var isChoice=q.answer&&q.answer.length>0;
+  html+='<div class="q" id="mainQ"><p>'+esc(q.stem)+'</p>'+(isChoice?optHtml(q.options,'mainQopt',q.answer.length>1):'');
+  html+='<div class="row"><button id="mainQBtn">'+(isChoice?'確認作答':'顯示參考答案')+'</button><span id="mainFeed"></span></div>';
+  if(!isChoice)html+='<div class="explain" id="mainRef"><strong>參考答案：</strong>'+esc(q.reference||'')+'</div>';
+  html+='</div>';
   html+='<div id="subjSteps" style="display:none">';
   html+='<h3>解題推理</h3>'+q.reasoning.map(function(r){return '<p>'+esc(r)+'</p>'}).join('');
   html+='<h3>理解原理</h3><p>'+esc(q.principle)+'</p><p><strong>常見誤解：</strong>'+esc(q.misconception)+'</p>';
@@ -541,15 +544,26 @@ function renderSubject(){
     $('mainFeed').innerHTML=ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>';
     $('subjSteps').style.display='block';
   }
-  bindCheck('mainQ',q.answer,function(ok,picked){
-    showMainResult(ok);
-    var a=load('subjans',{});a[subjKey(s,q)]=picked;save('subjans',a);
-    var d=subjDone(),k=subjKey(s,q);
-    if(d.indexOf(k)<0){d.push(k);save('subjdone',d)}
-    var keep=$('qSel').value;renderSubjectKeep(keep);
-  });
-  var savedMain=load('subjans',{})[subjKey(s,q)];
-  if(savedMain){lockCheck('mainQ',q.answer,savedMain);showMainResult(savedMain.slice().sort().join()===q.answer.slice().sort().join())}
+  if(isChoice){
+    bindCheck('mainQ',q.answer,function(ok,picked){
+      showMainResult(ok);
+      var a=load('subjans',{});a[subjKey(s,q)]=picked;save('subjans',a);
+      var d=subjDone(),k=subjKey(s,q);
+      if(d.indexOf(k)<0){d.push(k);save('subjdone',d)}
+      var keep=$('qSel').value;renderSubjectKeep(keep);
+    });
+    var savedMain=load('subjans',{})[subjKey(s,q)];
+    if(savedMain){lockCheck('mainQ',q.answer,savedMain);showMainResult(savedMain.slice().sort().join()===q.answer.slice().sort().join())}
+  }else{
+    $('mainQBtn').addEventListener('click',function(){
+      $('mainQ').classList.add('answered');
+      $('subjSteps').style.display='block';
+      var d=subjDone(),k=subjKey(s,q);
+      if(d.indexOf(k)<0){d.push(k);save('subjdone',d)}
+      var keep=$('qSel').value;renderSubjectKeep(keep);
+    });
+    if(subjDone().indexOf(subjKey(s,q))>=0){$('mainQ').classList.add('answered');$('subjSteps').style.display='block'}
+  }
   $('subjReset').addEventListener('click',function(){
     var a=load('subjans',{});delete a[subjKey(s,q)];save('subjans',a);
     save('subjdone',subjDone().filter(function(x){return x!==subjKey(s,q)}));
@@ -614,7 +628,7 @@ function renderSubjQuiz(){
 }
 $('subjReviewBtn').addEventListener('click',function(){
   var s=$('subjSel').value,data=SUBJECTS[s],rev=load('subjreview',[]);
-  var list=data.questions.filter(function(q){return rev.indexOf(subjKey(s,q))>=0});
+  var list=data.questions.filter(function(q){return rev.indexOf(subjKey(s,q))>=0&&q.answer&&q.answer.length});
   if(!list.length){alert(data.subject+'還沒有加入複習的題目，先在題目上方打開「加入複習」開關。');return}
   subjQuiz={list:shuffle(list.slice()),idx:0,score:0};
   renderSubjQuiz();
