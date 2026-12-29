@@ -119,7 +119,7 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 <label>年份 <select id="yearSel"></select></label>
 <span class="gap"></span>
 <label>題目 <select id="qSel"></select></label>
-<button id="subjReviewBtn">綜合複習</button><span class="note" id="subjProgress"></span>
+<button id="subjReviewBtn">綜合複習</button><button id="subjWrongBtn">錯題複習</button><span class="note" id="subjProgress"></span>
 </div>
 <div id="subjBody"></div>
 <div id="subjTrend"></div>
@@ -127,10 +127,10 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=13"></script>
-<script src="data.js?v=13"></script>
-<script src="subject-data.js?v=7"></script>
-<script src="dict.js?v=2"></script>
+<script src="accounts.js?v=14"></script>
+<script src="data.js?v=14"></script>
+<script src="subject-data.js?v=8"></script>
+<script src="dict.js?v=3"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -226,7 +226,8 @@ function renderPassage(p){
     html+='<div class="explain">解答：'+'ABCD'[q.answer]+'。'+esc(q.explain)+'</div></div>';
   });
   html+='<div class="row"><label class="switch"><input type="checkbox" id="doneChk"><span class="slider"></span></label><span>已完成開關</span><span id="doneState"></span></div>';
-  html+='<p><a id="nextLink">下一篇 →</a> <span class="note" id="nextNote"></span></p>';
+  var _list=groupPassages(p.group),_idx=_list.indexOf(p);
+  html+='<div class="row"><button id="readReset">重置本篇答案</button><span class="gap"></span>'+(_idx>=_list.length-1?'<span class="note">最後了</span>':'<button id="nextLink">下一題</button>')+'</div>';
   $('passageCard').innerHTML=html;
   document.body.classList.add('words-off');document.body.classList.add('phrases-off');openWordEl=null;
   $('doneChk').checked=isDone(p.id);$('doneState').textContent=isDone(p.id)?'✓ 已完成':'未完成';
@@ -260,15 +261,23 @@ function renderPassage(p){
       box.style.left=Math.min(Math.max(8,el.offsetLeft),maxLeft)+'px';
     });
   });
+  var savedAns=load('readans',{})[p.id]||[];
   p.questions.forEach(function(q,qi){
+    function lockRead(picked){
+      var box=$('q'+qi);box.classList.add('answered');
+      Array.prototype.forEach.call(box.querySelectorAll('input'),function(r){r.disabled=true;if(parseInt(r.value)===picked)r.checked=true});
+      Array.prototype.forEach.call(box.querySelectorAll('label'),function(lab,oi){
+        lab.classList.remove('correct','wrong');
+        if(oi===q.answer)lab.classList.add('correct');
+        else if(oi===picked)lab.classList.add('wrong');
+      });
+    }
+    if(savedAns[qi]!==undefined&&savedAns[qi]!==null)lockRead(savedAns[qi]);
     Array.prototype.forEach.call(document.querySelectorAll('input[name=q'+qi+']'),function(r){
       r.addEventListener('change',function(){
-        var box=$('q'+qi);box.classList.add('answered');
-        Array.prototype.forEach.call(box.querySelectorAll('label'),function(lab,oi){
-          lab.classList.remove('correct','wrong');
-          if(oi===q.answer)lab.classList.add('correct');
-          else if(oi===parseInt(r.value))lab.classList.add('wrong');
-        });
+        var a=load('readans',{});if(!a[p.id])a[p.id]=[];
+        a[p.id][qi]=parseInt(r.value);save('readans',a);
+        lockRead(parseInt(r.value));
       });
     });
   });
@@ -281,12 +290,12 @@ function renderPassage(p){
     $('doneState').textContent=this.checked?'✓ 已完成':'未完成';
     refreshSerials();
   });
-  $('nextLink').addEventListener('click',function(){
-    var list=groupPassages($('gradeSel').value);
-    var idx=list.indexOf(p),next=null;
-    for(var k=1;k<=list.length;k++){var c=list[(idx+k)%list.length];if(!isDone(c.id)){next=c;break}}
-    if(next){renderPassage(next);refreshSerials();window.scrollTo(0,0)}
-    else{$('nextNote').textContent='這一級已全部完成。'}
+  if($('nextLink'))$('nextLink').addEventListener('click',function(){
+    var list=groupPassages(p.group),idx=list.indexOf(p);
+    if(idx<list.length-1){renderPassage(list[idx+1]);refreshSerials();window.scrollTo(0,0)}
+  });
+  $('readReset').addEventListener('click',function(){
+    var a=load('readans',{});delete a[p.id];save('readans',a);renderPassage(p);
   });
   refreshSerials();
 }
@@ -469,9 +478,21 @@ function bindCheck(id,answer,onDone){
       if(answer.indexOf(v)>=0)lab.classList.add('correct');
       else if(picked.indexOf(v)>=0)lab.classList.add('wrong');
     });
+    Array.prototype.forEach.call(box.querySelectorAll('input'),function(x){x.disabled=true});
+    $(id+'Btn').disabled=true;
     var ok=picked.slice().sort().join()===answer.slice().sort().join();
-    if(onDone)onDone(ok);
+    if(onDone)onDone(ok,picked);
   });
+}
+function lockCheck(id,answer,picked){
+  var box=$(id);if(!box)return;box.classList.add('answered');
+  Array.prototype.forEach.call(box.querySelectorAll('input'),function(x){x.disabled=true;if(picked.indexOf(x.value)>=0)x.checked=true});
+  Array.prototype.forEach.call(box.querySelectorAll('label'),function(lab){
+    var v=lab.querySelector('input').value;
+    if(answer.indexOf(v)>=0)lab.classList.add('correct');
+    else if(picked.indexOf(v)>=0)lab.classList.add('wrong');
+  });
+  if($(id+'Btn'))$(id+'Btn').disabled=true;
 }
 function renderSubject(){
   var s=$('subjSel').value,data=SUBJECTS[s];
@@ -501,17 +522,33 @@ function renderSubject(){
   html+='<h3>觀念遷移</h3>'+checkBlock(esc(q.transfer.stem),q.transfer.options,q.transfer.answer,q.transfer.explanation,'transQ');
   html+='<p class="note">'+esc(q.source_note||'')+(q.source_url?' <a href="'+q.source_url+'" target="_blank" rel="noopener">官方來源</a>':'')+'</p>';
   html+='</div>';
-  html+='<div class="row"><button id="subjNext">下一題</button></div>';
+  var _all=data.questions,_idx=_all.indexOf(q);
+  html+='<div class="row"><button id="subjReset">重置本題答案</button><span class="gap"></span>'+(_idx>=_all.length-1?'<span class="note">最後了</span>':'<button id="subjNext">下一題</button>')+'</div>';
   $('subjBody').innerHTML=html;
-  bindCheck('mainQ',q.answer,function(ok){
+  function showMainResult(ok){
     $('mainFeed').innerHTML=ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>';
     $('subjSteps').style.display='block';
+  }
+  bindCheck('mainQ',q.answer,function(ok,picked){
+    showMainResult(ok);
+    var a=load('subjans',{});a[subjKey(s,q)]=picked;save('subjans',a);
     var d=subjDone(),k=subjKey(s,q);
     if(d.indexOf(k)<0){d.push(k);save('subjdone',d)}
     var keep=$('qSel').value;renderSubjectKeep(keep);
   });
-  bindCheck('expQ',q.exploration.answer,null);
-  bindCheck('transQ',q.transfer.answer,null);
+  var savedMain=load('subjans',{})[subjKey(s,q)];
+  if(savedMain){lockCheck('mainQ',q.answer,savedMain);showMainResult(savedMain.slice().sort().join()===q.answer.slice().sort().join())}
+  $('subjReset').addEventListener('click',function(){
+    var a=load('subjans',{});delete a[subjKey(s,q)];save('subjans',a);
+    save('subjdone',subjDone().filter(function(x){return x!==subjKey(s,q)}));
+    renderSubject();
+  });
+  ['expQ','transQ'].forEach(function(cid){
+    var sub=cid==='expQ'?q.exploration:q.transfer,ck=subjKey(s,q)+'-'+cid;
+    bindCheck(cid,sub.answer,function(ok,picked){var a=load('subjans',{});a[ck]=picked;save('subjans',a)});
+    var sv=load('subjans',{})[ck];
+    if(sv)lockCheck(cid,sub.answer,sv);
+  });
   $('subjRevToggle').addEventListener('change',function(){
     var r=load('subjreview',[]),k=subjKey(s,q),i=r.indexOf(k);
     if(this.checked&&i<0)r.push(k);
@@ -519,8 +556,8 @@ function renderSubject(){
     save('subjreview',r);
     $('subjRevTag').textContent=this.checked?'✓ 已加入複習':'';
   });
-  $('subjNext').addEventListener('click',function(){
-    var all=data.questions,idx=all.indexOf(q),nq=all[(idx+1)%all.length];
+  if($('subjNext'))$('subjNext').addEventListener('click',function(){
+    var all=data.questions,idx=all.indexOf(q);if(idx>=all.length-1)return;var nq=all[idx+1];
     $('yearSel').value=nq.year;
     var yl=subjQuestions();
     $('qSel').innerHTML=yl.map(function(x,i){return '<option value="'+i+'">第 '+(i+1)+' 題（原題號 '+esc(x.qno)+'）</option>'}).join('');
@@ -556,8 +593,9 @@ function renderSubjQuiz(){
   html+='<div class="explain">'+q.reasoning.map(esc).join('<br>')+'<br><strong>原理：</strong>'+esc(q.principle)+'</div></div>';
   $('subjBody').innerHTML=html;
   $('subjTrend').innerHTML='';
-  bindCheck('quizQ',q.answer,function(ok){
+  bindCheck('quizQ',q.answer,function(ok,picked){
     if(ok)subjQuiz.score++;
+    var a=load('subjans',{});a[subjKey(s,q)]=picked;save('subjans',a);
     $('quizFeed').innerHTML=(ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>')+'　<button id="quizNextBtn">'+(subjQuiz.idx+1>=subjQuiz.list.length?'看結果':'下一題')+'</button>';
     $('quizNextBtn').addEventListener('click',function(){subjQuiz.idx++;renderSubjQuiz();window.scrollTo(0,0)});
   });
@@ -569,8 +607,33 @@ $('subjReviewBtn').addEventListener('click',function(){
   subjQuiz={list:shuffle(list.slice()),idx:0,score:0};
   renderSubjQuiz();
 });
-$('navEnglish').addEventListener('click',function(){subjQuiz=null;showView('main')});
-$('navSubject').addEventListener('click',function(){subjQuiz=null;showView('subject');renderSubject()});
+var subjWrong=null;
+function renderSubjWrong(){
+  var s=$('subjSel').value,data=SUBJECTS[s];
+  if(!subjWrong.list.length){$('subjBody').innerHTML='<p>'+data.subject+'目前沒有答錯的題目。</p>';$('subjTrend').innerHTML='';return}
+  var q=subjWrong.list[subjWrong.idx],picked=load('subjans',{})[subjKey(s,q)]||[];
+  var ok=picked.slice().sort().join()===q.answer.slice().sort().join();
+  var html='<span class="grade-label">'+data.subject+'錯題複習・第 '+(subjWrong.idx+1)+' / '+subjWrong.list.length+' 題・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span>';
+  html+='<div class="q" id="wrongQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'wrongQopt',q.answer.length>1);
+  html+='<div class="row"><span>'+(ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>')+'</span></div></div>';
+  html+='<div><h3>解題推理</h3>'+q.reasoning.map(function(r){return '<p>'+esc(r)+'</p>'}).join('');
+  html+='<h3>理解原理</h3><p>'+esc(q.principle)+'</p><p><strong>常見誤解：</strong>'+esc(q.misconception)+'</p></div>';
+  html+='<div class="row">'+(subjWrong.idx>=subjWrong.list.length-1?'<span class="note">最後了</span>':'<button id="wrongNext">下一題</button>')+'</div>';
+  $('subjBody').innerHTML=html;$('subjTrend').innerHTML='';
+  lockCheck('wrongQ',q.answer,picked);
+  if($('wrongNext'))$('wrongNext').addEventListener('click',function(){subjWrong.idx++;renderSubjWrong();window.scrollTo(0,0)});
+}
+$('subjWrongBtn').addEventListener('click',function(){
+  var s=$('subjSel').value,data=SUBJECTS[s],ans=load('subjans',{});
+  var list=data.questions.filter(function(q){
+    var picked=ans[subjKey(s,q)];
+    return picked&&picked.slice().sort().join()!==q.answer.slice().sort().join();
+  });
+  subjWrong={list:list,idx:0};
+  renderSubjWrong();
+});
+$('navEnglish').addEventListener('click',function(){subjQuiz=null;subjWrong=null;showView('main')});
+$('navSubject').addEventListener('click',function(){subjQuiz=null;subjWrong=null;showView('subject');renderSubject()});
 $('subjSel').addEventListener('change',function(){$('qSel').innerHTML='';renderSubject()});
 $('yearSel').addEventListener('change',function(){$('qSel').innerHTML='';renderSubject()});
 $('qSel').addEventListener('change',renderSubject);
