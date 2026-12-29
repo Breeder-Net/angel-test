@@ -119,8 +119,8 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 <label>年份 <select id="yearSel"></select></label>
 <span class="gap"></span>
 <label>題目 <select id="qSel"></select></label>
-<button id="subjReviewBtn">綜合複習</button><button id="subjWrongBtn">錯題複習</button><span class="note" id="subjProgress"></span>
 </div>
+<div class="row"><button id="subjReviewBtn">綜合複習</button><span class="gap"></span><button id="subjWrongBtn">錯題複習</button><span class="note" id="subjProgress"></span></div>
 <div id="subjBody"></div>
 <div id="subjTrend"></div>
 </div>
@@ -138,8 +138,8 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=16"></script>
-<script src="data.js?v=16"></script>
+<script src="accounts.js?v=17"></script>
+<script src="data.js?v=17"></script>
 <script src="subject-data.js?v=9"></script>
 <script src="dict.js?v=3"></script>
 <script>
@@ -523,7 +523,7 @@ function renderSubject(){
   var doneCount=data.questions.filter(function(x){return done.indexOf(subjKey(s,x))>=0}).length;
   $('subjProgress').textContent=data.subject+'已完成 '+doneCount+' / '+data.questions.length+' 題';
   var rev=load('subjreview',[]),inRev=rev.indexOf(subjKey(s,q))>=0;
-  var html='<span class="grade-label">'+data.subject+'・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span>';
+  var html='<div class="row"><span class="grade-label">'+data.subject+'・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span></div>';
   html+='<div class="row"><label class="switch"><input type="checkbox" id="subjRevToggle"'+(inRev?' checked':'')+'><span class="slider"></span></label><span>加入複習</span><span class="added-tag" id="subjRevTag">'+(inRev?'✓ 已加入複習':'')+'</span></div>';
   var isChoice=q.answer&&q.answer.length>0;
   html+='<div class="q" id="mainQ"><p>'+esc(q.stem)+'</p>'+(isChoice?optHtml(q.options,'mainQopt',q.answer.length>1):'');
