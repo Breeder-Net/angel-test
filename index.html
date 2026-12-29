@@ -137,10 +137,10 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 </div>
 </div>
 
-<script src="accounts.js?v=18"></script>
-<script src="data.js?v=18"></script>
+<script src="accounts.js?v=19"></script>
+<script src="data.js?v=19"></script>
 <script src="subject-data.js?v=9"></script>
-<script src="dict.js?v=3"></script>
+<script src="dict.js?v=4"></script>
 <script>
 var $=function(id){return document.getElementById(id)};
 var user=null,currentId=null;
@@ -220,7 +220,7 @@ function renderPassage(p){
   var html='<span class="grade-label">第 '+p.group.replace('-','–')+' 級・序號 '+pad(p.serial)+'</span>';
   html+='<span class="done-tag" id="doneTag">✓ 已完成</span>';
   html+='<h2>'+esc(p.title)+'</h2>';
-  html+='<div class="row"><label class="switch"><input type="checkbox" id="wordToggle"><span class="slider"></span></label><span>單字解釋開關（打開後點單字看解釋）</span><span class="gap"></span><label class="switch"><input type="checkbox" id="phraseToggle"><span class="slider"></span></label><span>片語解釋開關（打開後點片語看解釋）</span></div>';
+  html+='<div class="row"><label class="switch"><input type="checkbox" id="wordToggle"><span class="slider"></span></label><span>單字解釋開關</span><span class="gap"></span><label class="switch"><input type="checkbox" id="phraseToggle"><span class="slider"></span></label><span>片語解釋開關</span><span class="gap"></span><label class="switch"><input type="checkbox" id="transToggle"><span class="slider"></span></label><span>全文翻譯開關</span></div>';
   html+='<div id="wordBox"></div>';
   var text=esc(p.text).replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g,function(m,w,mean){
     return '<span class="word" data-kind="word" data-word="'+w+'" data-mean="'+mean+'">'+w+'</span>';
@@ -228,6 +228,7 @@ function renderPassage(p){
     return '<span class="phrase" data-kind="phrase" data-word="'+w+'" data-mean="'+mean+'">'+w+'</span>';
   });
   html+='<p class="passage-text">'+text+'</p>';
+  if(p.zh)html+='<p class="passage-text" id="transText" style="display:none;color:#555;background:#f6f1e7;border-radius:8px;padding:10px 14px">'+esc(p.zh)+'</p>';
   p.questions.forEach(function(q,qi){
     html+='<div class="q" id="q'+qi+'"><p>'+(qi+1)+'. '+esc(q.q)+'</p>';
     q.options.forEach(function(opt,oi){
@@ -249,6 +250,9 @@ function renderPassage(p){
   $('phraseToggle').addEventListener('change',function(){
     document.body.classList.toggle('phrases-off',!this.checked);
     if(!this.checked&&openWordEl&&openWordEl.dataset.kind==='phrase'){$('wordBox').style.display='none';openWordEl=null}
+  });
+  if($('transToggle'))$('transToggle').addEventListener('change',function(){
+    if($('transText'))$('transText').style.display=this.checked?'block':'none';
   });
   Array.prototype.forEach.call(document.querySelectorAll('.word,.phrase'),function(el){
     el.addEventListener('click',function(){
