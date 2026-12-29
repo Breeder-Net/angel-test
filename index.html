@@ -124,11 +124,22 @@ body.phrases-off .phrase{border-bottom:none;cursor:default;color:inherit}
 <div id="subjBody"></div>
 <div id="subjTrend"></div>
 </div>
+
+<div class="card" id="wrongView" style="display:none">
+<div class="row"><strong>錯題複習</strong><span class="gap"></span><button id="wrongBack">返回學科測驗</button></div>
+<div class="row">
+<label>科目 <select id="wrongSubjSel"><option value="chinese">國文</option><option value="english">英文</option><option value="mathb">數學B</option><option value="social">社會</option></select></label>
+<span class="gap"></span>
+<label>錯題 <select id="wrongSel"></select></label>
+<span class="note" id="wrongInfo"></span>
+</div>
+<div id="wrongBody"></div>
+</div>
 </div>
 </div>
 
-<script src="accounts.js?v=14"></script>
-<script src="data.js?v=14"></script>
+<script src="accounts.js?v=15"></script>
+<script src="data.js?v=15"></script>
 <script src="subject-data.js?v=8"></script>
 <script src="dict.js?v=3"></script>
 <script>
@@ -329,6 +340,7 @@ function showView(v){
   $('quizView').style.display=v==='quiz'?'block':'none';
   $('phraseQuizView').style.display=v==='phrasequiz'?'block':'none';
   $('subjectView').style.display=v==='subject'?'block':'none';
+  $('wrongView').style.display='none';
   window.scrollTo(0,0);
 }
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
@@ -608,29 +620,50 @@ $('subjReviewBtn').addEventListener('click',function(){
   renderSubjQuiz();
 });
 var subjWrong=null;
-function renderSubjWrong(){
-  var s=$('subjSel').value,data=SUBJECTS[s];
-  if(!subjWrong.list.length){$('subjBody').innerHTML='<p>'+data.subject+'目前沒有答錯的題目。</p>';$('subjTrend').innerHTML='';return}
-  var q=subjWrong.list[subjWrong.idx],picked=load('subjans',{})[subjKey(s,q)]||[];
-  var ok=picked.slice().sort().join()===q.answer.slice().sort().join();
-  var html='<span class="grade-label">'+data.subject+'錯題複習・第 '+(subjWrong.idx+1)+' / '+subjWrong.list.length+' 題・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span>';
-  html+='<div class="q" id="wrongQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'wrongQopt',q.answer.length>1);
-  html+='<div class="row"><span>'+(ok?'<span class="added-tag">✓ 答對了</span>':'<span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span>')+'</span></div></div>';
-  html+='<div><h3>解題推理</h3>'+q.reasoning.map(function(r){return '<p>'+esc(r)+'</p>'}).join('');
-  html+='<h3>理解原理</h3><p>'+esc(q.principle)+'</p><p><strong>常見誤解：</strong>'+esc(q.misconception)+'</p></div>';
-  html+='<div class="row">'+(subjWrong.idx>=subjWrong.list.length-1?'<span class="note">最後了</span>':'<button id="wrongNext">下一題</button>')+'</div>';
-  $('subjBody').innerHTML=html;$('subjTrend').innerHTML='';
-  lockCheck('wrongQ',q.answer,picked);
-  if($('wrongNext'))$('wrongNext').addEventListener('click',function(){subjWrong.idx++;renderSubjWrong();window.scrollTo(0,0)});
-}
-$('subjWrongBtn').addEventListener('click',function(){
-  var s=$('subjSel').value,data=SUBJECTS[s],ans=load('subjans',{});
-  var list=data.questions.filter(function(q){
+function wrongList(s){
+  var data=SUBJECTS[s],ans=load('subjans',{});
+  return data.questions.filter(function(q){
     var picked=ans[subjKey(s,q)];
     return picked&&picked.slice().sort().join()!==q.answer.slice().sort().join();
   });
-  subjWrong={list:list,idx:0};
-  renderSubjWrong();
+}
+function renderSubjWrong(){
+  var s=$('wrongSubjSel').value,data=SUBJECTS[s],list=wrongList(s);
+  subjWrong={list:list};
+  $('wrongSel').innerHTML=list.map(function(q,i){
+    return '<option value="'+i+'">'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.topic)+'</option>';
+  }).join('');
+  $('wrongInfo').textContent=list.length?data.subject+'共 '+list.length+' 題錯題':'';
+  if(!list.length){$('wrongBody').innerHTML='<p>'+data.subject+'目前沒有答錯的題目。</p>';return}
+  renderWrongQ(0);
+}
+function renderWrongQ(idx){
+  var s=$('wrongSubjSel').value,data=SUBJECTS[s],list=subjWrong.list;
+  if(!list[idx])return;
+  $('wrongSel').value=idx;
+  var q=list[idx],picked=load('subjans',{})[subjKey(s,q)]||[];
+  var html='<span class="grade-label">'+data.subject+'錯題複習・第 '+(idx+1)+' / '+list.length+' 題・'+q.year+' 年・原題號 '+esc(q.qno)+'・'+esc(q.type)+'・'+esc(q.topic)+'</span>';
+  html+='<div class="q" id="wrongQ"><p>'+esc(q.stem)+'</p>'+optHtml(q.options,'wrongQopt',q.answer.length>1);
+  html+='<div class="row"><span><span style="color:#b03a3a;font-weight:700">✗ 答錯了，正確答案：'+q.answer.join('、')+'</span></span></div></div>';
+  html+='<div><h3>解題推理</h3>'+q.reasoning.map(function(r){return '<p>'+esc(r)+'</p>'}).join('');
+  html+='<h3>理解原理</h3><p>'+esc(q.principle)+'</p><p><strong>常見誤解：</strong>'+esc(q.misconception)+'</p></div>';
+  html+='<div class="row">'+(idx>=list.length-1?'<span class="note">最後了</span>':'<button id="wrongNext">下一題</button>')+'</div>';
+  $('wrongBody').innerHTML=html;
+  lockCheck('wrongQ',q.answer,picked);
+  if($('wrongNext'))$('wrongNext').addEventListener('click',function(){renderWrongQ(idx+1);window.scrollTo(0,0)});
+}
+$('subjWrongBtn').addEventListener('click',function(){
+  $('wrongSubjSel').value=$('subjSel').value;
+  $('subjectView').style.display='none';
+  $('wrongView').style.display='block';
+  renderSubjWrong();window.scrollTo(0,0);
+});
+$('wrongSubjSel').addEventListener('change',renderSubjWrong);
+$('wrongSel').addEventListener('change',function(){renderWrongQ(parseInt(this.value)||0)});
+$('wrongBack').addEventListener('click',function(){
+  $('wrongView').style.display='none';
+  $('subjectView').style.display='block';
+  renderSubject();window.scrollTo(0,0);
 });
 $('navEnglish').addEventListener('click',function(){subjQuiz=null;subjWrong=null;showView('main')});
 $('navSubject').addEventListener('click',function(){subjQuiz=null;subjWrong=null;showView('subject');renderSubject()});
